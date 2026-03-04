@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import { parts, manufacturers, categories } from '@/lib/db/client';
-import type { PartWithManufacturer, Manufacturer, Category, Part } from '@/types/parts';
+import { parts, manufacturers, categories, partsElectrical } from '@/lib/db/client';
+import type { PartWithManufacturer, Manufacturer, Category, Part, PartElectrical } from '@/types/parts';
 import { toast } from 'sonner';
 
 interface PartsState {
@@ -13,16 +13,37 @@ interface PartsState {
   error: string | null;
   lastRequestId: number;
 
+  // Electrical cache (lazy-loaded per part)
+  electricalCache: Record<number, PartElectrical[]>;
+  electricalLoading: Record<number, boolean>;
+
   // Actions
   loadInitialData: () => Promise<void>;
   searchParts: (options?: { query?: string; manufacturerIds?: number[] }) => Promise<void>;
   addPart: (part: Omit<Part, 'id' | 'created_at' | 'updated_at'>) => Promise<void>;
   updatePart: (id: number, part: Partial<Omit<Part, 'id' | 'created_at' | 'updated_at'>>) => Promise<void>;
+  updatePartInline: (partId: number, updates: Partial<Omit<Part, 'id' | 'created_at' | 'updated_at'>>) => Promise<void>;
   deletePart: (id: number) => Promise<void>;
   deleteAllParts: () => Promise<void>;
   setSearchQuery: (query: string) => void;
   setManufacturerFilter: (ids: number[]) => void;
   clearFilters: () => void;
+
+  // Electrical actions
+  loadElectricalForPart: (partId: number) => Promise<void>;
+  upsertElectrical: (entry: {
+    part_id: number;
+    voltage_type: string;
+    voltage?: number | null;
+    phase?: string | null;
+    amperage?: number | null;
+    wattage?: number | null;
+    heat_dissipation_btu?: number | null;
+    max_temp_c?: number | null;
+    utilization_default?: number | null;
+    sccr_rating?: number | null;
+  }) => Promise<void>;
+  deleteElectrical: (partId: number, voltageType: string) => Promise<void>;
 }
 
 export const usePartsStore = create<PartsState>((set, get) => ({
@@ -34,22 +55,22 @@ export const usePartsStore = create<PartsState>((set, get) => ({
   selectedManufacturerIds: [],
   error: null,
   lastRequestId: 0,
-
-
+  electricalCache: {},
+  electricalLoading: {},
 
   loadInitialData: async () => {
-    set({ isLoading: true, error: null });
+    set({ isLoading: true, error: null, electricalCache: {}, electricalLoading: {} });
     try {
       const [allParts, allManufacturers, allCategories] = await Promise.all([
         parts.getAll(),
         manufacturers.getAll(),
         categories.getAll(),
       ]);
-      set({ 
-        parts: allParts, 
-        manufacturers: allManufacturers, 
-        categories: allCategories, 
-        isLoading: false 
+      set({
+        parts: allParts,
+        manufacturers: allManufacturers,
+        categories: allCategories,
+        isLoading: false
       });
     } catch (error) {
       console.error('Failed to load parts data:', error);
@@ -58,20 +79,21 @@ export const usePartsStore = create<PartsState>((set, get) => ({
     }
   },
 
-
   searchParts: async (options) => {
     const queryTerm = options?.query ?? get().searchQuery;
     const mfrIds = options?.manufacturerIds ?? get().selectedManufacturerIds;
     const requestId = get().lastRequestId + 1;
-    
-    set({ 
-      searchQuery: queryTerm, 
-      selectedManufacturerIds: mfrIds, 
+
+    set({
+      searchQuery: queryTerm,
+      selectedManufacturerIds: mfrIds,
       isLoading: true,
       lastRequestId: requestId,
-      error: null
+      error: null,
+      electricalCache: {},
+      electricalLoading: {},
     });
-    
+
     try {
       let results: PartWithManufacturer[];
       if (!queryTerm.trim() && mfrIds.length === 0) {
@@ -79,7 +101,7 @@ export const usePartsStore = create<PartsState>((set, get) => ({
       } else {
         results = await parts.search(queryTerm, mfrIds);
       }
-      
+
       if (get().lastRequestId === requestId) {
         set({ parts: results, isLoading: false });
       }
@@ -104,18 +126,15 @@ export const usePartsStore = create<PartsState>((set, get) => ({
     set({ searchQuery: '', selectedManufacturerIds: [] });
   },
 
-
   addPart: async (part) => {
     set({ isLoading: true });
     try {
       await parts.create(part);
-      // Reload to get fresh data including joins
       const query = get().searchQuery;
       const mfrIds = get().selectedManufacturerIds;
       if (query || mfrIds.length > 0) {
         await get().searchParts({ query, manufacturerIds: mfrIds });
       } else {
-
         const allParts = await parts.getAll();
         set({ parts: allParts, isLoading: false });
       }
@@ -131,7 +150,6 @@ export const usePartsStore = create<PartsState>((set, get) => ({
     set({ isLoading: true });
     try {
       await parts.update(id, updates);
-      // Reload to get fresh data
       const query = get().searchQuery;
       const mfrIds = get().selectedManufacturerIds;
       if (query || mfrIds.length > 0) {
@@ -149,6 +167,24 @@ export const usePartsStore = create<PartsState>((set, get) => ({
     }
   },
 
+  updatePartInline: async (partId, updates) => {
+    try {
+      await parts.update(partId, updates);
+      // Re-fetch just this one part (preserves scroll/expand state)
+      const updatedPart = await parts.getById(partId);
+      if (updatedPart) {
+        set(state => ({
+          parts: state.parts.map(p => p.id === partId ? updatedPart : p)
+        }));
+      }
+      toast.success("Part updated");
+    } catch (error) {
+      console.error('Failed to update part:', error);
+      toast.error("Failed to update part");
+      throw error;
+    }
+  },
+
   deletePart: async (id) => {
     set({ isLoading: true });
     try {
@@ -156,6 +192,7 @@ export const usePartsStore = create<PartsState>((set, get) => ({
       set((state) => ({
         parts: state.parts.filter((p) => p.id !== id),
         isLoading: false,
+        electricalCache: (() => { const c = { ...state.electricalCache }; delete c[id]; return c; })(),
       }));
       toast.success("Part deleted successfully");
     } catch (error) {
@@ -170,7 +207,7 @@ export const usePartsStore = create<PartsState>((set, get) => ({
     set({ isLoading: true });
     try {
       await parts.deleteAll();
-      set({ parts: [], isLoading: false });
+      set({ parts: [], isLoading: false, electricalCache: {}, electricalLoading: {} });
       toast.success("All parts deleted successfully");
     } catch (error) {
       console.error('Failed to delete all parts:', error);
@@ -179,5 +216,57 @@ export const usePartsStore = create<PartsState>((set, get) => ({
       throw error;
     }
   },
-}));
 
+  // Electrical actions
+  loadElectricalForPart: async (partId) => {
+    if (get().electricalCache[partId]) return;
+
+    set(state => ({
+      electricalLoading: { ...state.electricalLoading, [partId]: true }
+    }));
+
+    try {
+      const records = await partsElectrical.getByPartId(partId);
+      set(state => ({
+        electricalCache: { ...state.electricalCache, [partId]: records as unknown as PartElectrical[] },
+        electricalLoading: { ...state.electricalLoading, [partId]: false }
+      }));
+    } catch (error) {
+      console.error('Failed to load electrical specs:', error);
+      set(state => ({
+        electricalLoading: { ...state.electricalLoading, [partId]: false }
+      }));
+      toast.error("Failed to load electrical specs");
+    }
+  },
+
+  upsertElectrical: async (entry) => {
+    try {
+      await partsElectrical.create(entry);
+      const records = await partsElectrical.getByPartId(entry.part_id);
+      set(state => ({
+        electricalCache: { ...state.electricalCache, [entry.part_id]: records as unknown as PartElectrical[] }
+      }));
+      toast.success("Electrical spec saved");
+    } catch (error) {
+      console.error('Failed to save electrical spec:', error);
+      toast.error("Failed to save electrical spec");
+      throw error;
+    }
+  },
+
+  deleteElectrical: async (partId, voltageType) => {
+    try {
+      await partsElectrical.deleteByPartAndVoltageType(partId, voltageType);
+      const records = await partsElectrical.getByPartId(partId);
+      set(state => ({
+        electricalCache: { ...state.electricalCache, [partId]: records as unknown as PartElectrical[] }
+      }));
+      toast.success("Electrical spec removed");
+    } catch (error) {
+      console.error('Failed to remove electrical spec:', error);
+      toast.error("Failed to remove electrical spec");
+      throw error;
+    }
+  },
+}));

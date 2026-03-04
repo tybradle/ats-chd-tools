@@ -3,23 +3,15 @@ import {
   getCoreRowModel,
   flexRender,
   createColumnHelper,
-  getPaginationRowModel,
   getSortedRowModel,
   type SortingState,
 } from "@tanstack/react-table";
-import { useState, useEffect } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { usePartsStore } from "@/stores/parts-store";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Edit, Trash2, Search, Filter, X } from "lucide-react";
+import { Trash2, Search, Filter, X, ChevronDown, ChevronRight } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -40,30 +32,66 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { PartWithManufacturer } from "@/types/parts";
-
-interface PartsTableProps {
-  onEdit: (part: PartWithManufacturer) => void;
-}
+import { PartDetailPanel } from "./part-detail-panel";
 
 const columnHelper = createColumnHelper<PartWithManufacturer>();
 
-export function PartsTable({ onEdit }: PartsTableProps) {
-  const { 
-    parts, 
+export function PartsTable() {
+  const {
+    parts,
     manufacturers,
-    deletePart, 
-    searchQuery, 
-    setSearchQuery, 
+    deletePart,
+    searchQuery,
+    setSearchQuery,
     selectedManufacturerIds,
     setManufacturerFilter,
     clearFilters,
     searchParts,
-    isLoading
+    isLoading,
   } = usePartsStore();
   const [sorting, setSorting] = useState<SortingState>([]);
   const [partToDelete, setPartToDelete] = useState<number | null>(null);
+  const [expandedParts, setExpandedParts] = useState<Set<number>>(new Set());
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+
+  const toggleExpand = useCallback((partId: number) => {
+    setExpandedParts((prev) => {
+      const next = new Set(prev);
+      if (next.has(partId)) {
+        next.delete(partId);
+      } else {
+        next.add(partId);
+      }
+      return next;
+    });
+  }, []);
 
   const columns = [
+    columnHelper.display({
+      id: "expand",
+      header: () => <span className="w-8" />,
+      cell: (info) => {
+        const isExpanded = expandedParts.has(info.row.original.id);
+        return (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-6 w-6"
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleExpand(info.row.original.id);
+            }}
+          >
+            {isExpanded ? (
+              <ChevronDown className="h-4 w-4" />
+            ) : (
+              <ChevronRight className="h-4 w-4" />
+            )}
+          </Button>
+        );
+      },
+      size: 40,
+    }),
     columnHelper.accessor("part_number", {
       header: "Part Number",
       cell: (info) => <span className="font-medium">{info.getValue()}</span>,
@@ -79,50 +107,51 @@ export function PartsTable({ onEdit }: PartsTableProps) {
         </div>
       ),
     }),
-    columnHelper.accessor("category_id", {
+    columnHelper.accessor("unit", {
       header: "Unit",
-      cell: (info) => info.row.original.unit,
     }),
     columnHelper.display({
       id: "actions",
       cell: (info) => (
         <div className="flex gap-2 justify-end">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => onEdit(info.row.original)}
+          <AlertDialog
+            open={partToDelete === info.row.original.id}
+            onOpenChange={(open) => !open && setPartToDelete(null)}
           >
-            <Edit className="h-4 w-4" />
-          </Button>
-          <AlertDialog open={partToDelete === info.row.original.id} onOpenChange={(open) => !open && setPartToDelete(null)}>
-              <AlertDialogTrigger asChild>
-               <Button
-                 variant="ghost"
-                 size="icon"
-                 className="text-destructive hover:text-destructive-foreground"
-                 onClick={() => setPartToDelete(info.row.original.id)}
-               >
-                 <Trash2 className="h-4 w-4" />
-               </Button>
-             </AlertDialogTrigger>
+            <AlertDialogTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-destructive hover:text-destructive-foreground"
+                onClick={() => setPartToDelete(info.row.original.id)}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
                 <AlertDialogTitle>Delete Part</AlertDialogTitle>
                 <AlertDialogDescription>
-                  Are you sure you want to delete {info.row.original.part_number}? This action cannot be undone.
+                  Are you sure you want to delete{" "}
+                  {info.row.original.part_number}? This action cannot be undone.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
-                 <AlertDialogAction
-                   className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
-                   onClick={async () => {
-                     await deletePart(info.row.original.id);
-                     setPartToDelete(null);
-                   }}
-                 >
-                   Delete
-                 </AlertDialogAction>
+                <AlertDialogAction
+                  className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
+                  onClick={async () => {
+                    await deletePart(info.row.original.id);
+                    setPartToDelete(null);
+                    setExpandedParts((prev) => {
+                      const next = new Set(prev);
+                      next.delete(info.row.original.id);
+                      return next;
+                    });
+                  }}
+                >
+                  Delete
+                </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
@@ -135,7 +164,6 @@ export function PartsTable({ onEdit }: PartsTableProps) {
     data: parts,
     columns,
     getCoreRowModel: getCoreRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
     getSortedRowModel: getSortedRowModel(),
     onSortingChange: setSorting,
     state: {
@@ -143,15 +171,39 @@ export function PartsTable({ onEdit }: PartsTableProps) {
     },
   });
 
+  const rows = table.getRowModel().rows;
+
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scrollContainerRef.current,
+    estimateSize: () => 40,
+    overscan: 10,
+  });
+
+  // Re-measure when expanded parts change
+  useEffect(() => {
+    virtualizer.measure();
+  }, [expandedParts, virtualizer]);
+
   // Debounced search effect
   useEffect(() => {
     const timer = setTimeout(() => {
-      searchParts({ query: searchQuery, manufacturerIds: selectedManufacturerIds });
-      table.setPageIndex(0);
+      searchParts({
+        query: searchQuery,
+        manufacturerIds: selectedManufacturerIds,
+      });
     }, 300);
-    
+
     return () => clearTimeout(timer);
-  }, [searchQuery, selectedManufacturerIds, searchParts, table]);
+  }, [searchQuery, selectedManufacturerIds, searchParts]);
+
+  const virtualItems = virtualizer.getVirtualItems();
+  const paddingTop =
+    virtualItems.length > 0 ? virtualItems[0].start : 0;
+  const paddingBottom =
+    virtualItems.length > 0
+      ? virtualizer.getTotalSize() - virtualItems[virtualItems.length - 1].end
+      : 0;
 
   return (
     <div className="space-y-4">
@@ -165,7 +217,7 @@ export function PartsTable({ onEdit }: PartsTableProps) {
             className="pl-8"
           />
         </div>
-        
+
         <div className="flex gap-2">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -179,11 +231,16 @@ export function PartsTable({ onEdit }: PartsTableProps) {
                 )}
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent className="w-56 max-h-[300px] overflow-y-auto" align="end">
+            <DropdownMenuContent
+              className="w-56 max-h-[300px] overflow-y-auto"
+              align="end"
+            >
               <DropdownMenuLabel>Filter by Manufacturer</DropdownMenuLabel>
               <DropdownMenuSeparator />
               {manufacturers.length === 0 ? (
-                <div className="px-2 py-1.5 text-sm text-muted-foreground">No manufacturers</div>
+                <div className="px-2 py-1.5 text-sm text-muted-foreground">
+                  No manufacturers
+                </div>
               ) : (
                 manufacturers.map((mfr) => (
                   <DropdownMenuCheckboxItem
@@ -191,9 +248,16 @@ export function PartsTable({ onEdit }: PartsTableProps) {
                     checked={selectedManufacturerIds.includes(mfr.id)}
                     onCheckedChange={(checked) => {
                       if (checked) {
-                        setManufacturerFilter([...selectedManufacturerIds, mfr.id]);
+                        setManufacturerFilter([
+                          ...selectedManufacturerIds,
+                          mfr.id,
+                        ]);
                       } else {
-                        setManufacturerFilter(selectedManufacturerIds.filter(id => id !== mfr.id));
+                        setManufacturerFilter(
+                          selectedManufacturerIds.filter(
+                            (id) => id !== mfr.id
+                          )
+                        );
                       }
                     }}
                   >
@@ -213,86 +277,144 @@ export function PartsTable({ onEdit }: PartsTableProps) {
         </div>
       </div>
 
-
       <div className="rounded-md border">
-        <Table>
-          <TableHeader>
-            {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id}>
-                {headerGroup.headers.map((header) => (
-                  <TableHead key={header.id}>
-                    {header.isPlaceholder
-                      ? null
-                      : flexRender(
-                          header.column.columnDef.header,
-                          header.getContext()
-                        )}
-                  </TableHead>
-                ))}
-              </TableRow>
-            ))}
-          </TableHeader>
-          <TableBody>
-            {isLoading ? (
-              <TableRow>
-                <TableCell
-                  colSpan={columns.length}
-                  className="h-24 text-center"
-                >
-                  <div className="flex items-center justify-center gap-2 text-muted-foreground">
-                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent"></div>
-                    Searching...
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : table.getRowModel().rows?.length ? (
-              table.getRowModel().rows.map((row) => (
-
-                <TableRow
-                  key={row.id}
-                  data-state={row.getIsSelected() && "selected"}
-                >
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>
-                      {flexRender(
-                        cell.column.columnDef.cell,
-                        cell.getContext()
-                      )}
-                    </TableCell>
+        <div
+          ref={scrollContainerRef}
+          className="overflow-auto"
+          style={{ maxHeight: "70vh" }}
+        >
+          <table className="w-full caption-bottom text-sm">
+            <thead className="sticky top-0 bg-background z-10 [&_tr]:border-b">
+              {table.getHeaderGroups().map((headerGroup) => (
+                <tr key={headerGroup.id}>
+                  {headerGroup.headers.map((header) => (
+                    <th
+                      key={header.id}
+                      className="h-10 px-2 text-left align-middle font-medium text-muted-foreground whitespace-nowrap"
+                      style={
+                        header.column.columnDef.size
+                          ? { width: header.column.columnDef.size }
+                          : undefined
+                      }
+                    >
+                      {header.isPlaceholder
+                        ? null
+                        : flexRender(
+                            header.column.columnDef.header,
+                            header.getContext()
+                          )}
+                    </th>
                   ))}
-                </TableRow>
-              ))
+                </tr>
+              ))}
+            </thead>
+
+            {isLoading ? (
+              <tbody>
+                <tr>
+                  <td
+                    colSpan={columns.length}
+                    className="h-24 text-center"
+                  >
+                    <div className="flex items-center justify-center gap-2 text-muted-foreground">
+                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent"></div>
+                      Searching...
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            ) : rows.length === 0 ? (
+              <tbody>
+                <tr>
+                  <td
+                    colSpan={columns.length}
+                    className="h-24 text-center"
+                  >
+                    No parts found.
+                  </td>
+                </tr>
+              </tbody>
             ) : (
-              <TableRow>
-                <TableCell
-                  colSpan={columns.length}
-                  className="h-24 text-center"
-                >
-                  No parts found.
-                </TableCell>
-              </TableRow>
+              <>
+                {paddingTop > 0 && (
+                  <tbody>
+                    <tr>
+                      <td style={{ height: paddingTop }} />
+                    </tr>
+                  </tbody>
+                )}
+
+                {virtualItems.map((virtualRow) => {
+                  const row = rows[virtualRow.index];
+                  const part = row.original;
+                  const isExpanded = expandedParts.has(part.id);
+
+                  return (
+                    <tbody
+                      key={row.id}
+                      ref={virtualizer.measureElement}
+                      data-index={virtualRow.index}
+                    >
+                      <tr
+                        className="hover:bg-muted/50 border-b transition-colors cursor-pointer"
+                        onClick={() => toggleExpand(part.id)}
+                      >
+                        {row.getVisibleCells().map((cell) => (
+                          <td
+                            key={cell.id}
+                            className="p-2 align-middle whitespace-nowrap"
+                            onClick={
+                              cell.column.id === "actions"
+                                ? (e) => e.stopPropagation()
+                                : undefined
+                            }
+                          >
+                            {flexRender(
+                              cell.column.columnDef.cell,
+                              cell.getContext()
+                            )}
+                          </td>
+                        ))}
+                      </tr>
+                      {isExpanded && (
+                        <tr className="bg-muted/20">
+                          <td
+                            colSpan={columns.length}
+                            className="p-0"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <PartDetailPanel partId={part.id} part={part} />
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  );
+                })}
+
+                {paddingBottom > 0 && (
+                  <tbody>
+                    <tr>
+                      <td style={{ height: paddingBottom }} />
+                    </tr>
+                  </tbody>
+                )}
+              </>
             )}
-          </TableBody>
-        </Table>
+          </table>
+        </div>
       </div>
 
-      <div className="flex items-center justify-end space-x-2 py-4">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => table.previousPage()}
-          disabled={!table.getCanPreviousPage()}
-        >
-          Previous
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => table.nextPage()}
-          disabled={!table.getCanNextPage()}
-        >
-          Next
-        </Button>
+      <div className="flex items-center justify-between px-1 py-2 text-sm text-muted-foreground">
+        <span>{parts.length} parts</span>
+        {expandedParts.size > 0 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setExpandedParts(new Set())}
+          >
+            Collapse All
+          </Button>
+        )}
       </div>
     </div>
   );

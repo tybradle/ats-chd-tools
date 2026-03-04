@@ -29,6 +29,7 @@ import { Badge } from '@/components/ui/badge';
 import { LocationSidebar } from './location-sidebar';
 import { VoltageTableTabs } from './voltage-table-tabs';
 import { ProjectSelector } from './project-selector';
+import { EnclosureSummary } from './enclosure-summary';
 import { bomPackages, bomJobProjects } from '@/lib/db/client';
 import type { BOMPackageWithCounts } from '@/types/bom';
 import { toast } from 'sonner';
@@ -182,6 +183,8 @@ export function ProjectView() {
           )}
         </div>
       </div>
+
+      <EnclosureSummary />
 
       <div className="grid grid-cols-12 gap-6 h-[calc(100vh-280px)] min-h-[600px]">
         <aside className="col-span-12 md:col-span-3 lg:col-span-2 border rounded-lg bg-card overflow-hidden flex flex-col">

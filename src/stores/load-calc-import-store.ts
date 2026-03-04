@@ -10,6 +10,7 @@ export interface PreviewLineItem {
   description: string;
   qty: number;
   powerGroup: string | null;
+  mountingLocation: string | null;
   matchedPartId: number | null;
 }
 
@@ -245,6 +246,7 @@ export const useLoadCalcImportStore = create<LoadCalcImportState>((set, get) => 
       // Get the mapped column names
       const partNumberField = mappings['part_number'];
       const manufacturerField = mappings['manufacturer']; // Optional field
+      const locationField = mappings['mounting_location']; // Added location field
       
       if (!partNumberField) {
         throw new Error('Part number column must be mapped to run matching');
@@ -330,6 +332,7 @@ export const useLoadCalcImportStore = create<LoadCalcImportState>((set, get) => 
         ? result.manualEntry.description
         : String(row[mappings['description']] || '');
       const powerGroup = mappings['power_group'] ? String(row[mappings['power_group']] || '') || null : null;
+      const mountingLocation = mappings['mounting_location'] ? String(row[mappings['mounting_location']] || '') || null : null;
       const partNumber = result.state === 'manual'
         ? (result.manualEntry?.partNumber || '')
         : (result.matchedPartNumber || String(row[mappings['part_number']] || ''));
@@ -340,6 +343,7 @@ export const useLoadCalcImportStore = create<LoadCalcImportState>((set, get) => 
         description,
         qty,
         powerGroup,
+        mountingLocation,
         matchedPartId: result.partId,
       });
     }

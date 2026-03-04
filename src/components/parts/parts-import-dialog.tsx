@@ -70,6 +70,13 @@ export function PartsImportDialog({ open: isOpen, onOpenChange, onImported }: Pa
       ['secondaryDescription', ['secondary description', 'secondary_description', 'desc2', '2nd desc', 'alt desc']],
       ['unit', ['unit', 'uom', 'units']],
       ['category', ['category', 'cat', 'type']],
+      ['voltageType', ['voltage type', 'voltage_type', 'voltagetype', 'volt type']],
+      ['amperage', ['amperage', 'amps', 'fla', 'full load amps', 'current']],
+      ['wattage', ['wattage', 'watts', 'power']],
+      ['heatDissipationBtu', ['heat dissipation', 'heat_dissipation', 'btu', 'heat loss']],
+      ['maxTempC', ['max temp', 'max_temp', 'temperature', 'temp']],
+      ['utilizationDefault', ['utilization', 'utilization_default', 'util']],
+      ['sccrRating', ['sccr', 'sccr_rating', 'sccr rating', 'short circuit']],
     ];
 
     mappings.forEach(([key, patterns]) => {
@@ -280,7 +287,8 @@ export function PartsImportDialog({ open: isOpen, onOpenChange, onImported }: Pa
         toast.error(`Import completed with ${result.errors.length} errors`);
         console.error('Import errors:', result.errors);
       } else {
-        toast.success(`Imported ${result.created} parts, updated ${result.updated} parts`);
+        const elecMsg = result.electricalCreated > 0 ? `, ${result.electricalCreated} electrical specs` : '';
+        toast.success(`Imported ${result.created} parts, updated ${result.updated} parts${elecMsg}`);
       }
 
       if (onImported) {
@@ -302,13 +310,23 @@ export function PartsImportDialog({ open: isOpen, onOpenChange, onImported }: Pa
     onOpenChange(open);
   };
 
-  const fields: { key: keyof PartsColumnMapping; label: string; required?: boolean }[] = [
+  const partFields: { key: keyof PartsColumnMapping; label: string; required?: boolean }[] = [
     { key: 'manufacturer', label: 'Manufacturer', required: true },
     { key: 'partNumber', label: 'Part Number', required: true },
     { key: 'description', label: 'Description', required: true },
     { key: 'secondaryDescription', label: 'Secondary Description' },
     { key: 'unit', label: 'Unit' },
     { key: 'category', label: 'Category' },
+  ];
+
+  const electricalFields: { key: keyof PartsColumnMapping; label: string }[] = [
+    { key: 'voltageType', label: 'Voltage Type' },
+    { key: 'amperage', label: 'Amperage' },
+    { key: 'wattage', label: 'Wattage' },
+    { key: 'heatDissipationBtu', label: 'Heat Dissipation (BTU)' },
+    { key: 'maxTempC', label: 'Max Temp (C)' },
+    { key: 'utilizationDefault', label: 'Utilization Default' },
+    { key: 'sccrRating', label: 'SCCR (kA)' },
   ];
 
   const getPreviewValue = (row: CSVRow, idx?: number): string => {
@@ -457,32 +475,65 @@ export function PartsImportDialog({ open: isOpen, onOpenChange, onImported }: Pa
               Map your columns to Parts fields. Required fields are marked with *.
             </p>
 
-            <div className="grid grid-cols-2 gap-4 overflow-auto flex-1">
-              {fields.map(field => (
-                <div key={field.key} className="space-y-1">
-                  <label className="text-sm font-medium">
-                    {field.label}
-                    {field.required && <span className="text-destructive ml-1">*</span>}
-                  </label>
-                  <Select
-                    value={mapping[field.key]?.toString() ?? 'unmapped'}
-                    onValueChange={(val) => setMapping(prev => ({
-                      ...prev,
-                      [field.key]: val === 'unmapped' ? undefined : parseInt(val)
-                    }))}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select column..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="unmapped">-- Not Mapped --</SelectItem>
-                      {headers.map((h, i) => (
-                        <SelectItem key={i} value={i.toString()}>{h}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+            <div className="overflow-auto flex-1 space-y-4">
+              <div>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Part Fields</p>
+                <div className="grid grid-cols-2 gap-4">
+                  {partFields.map(field => (
+                    <div key={field.key} className="space-y-1">
+                      <label className="text-sm font-medium">
+                        {field.label}
+                        {field.required && <span className="text-destructive ml-1">*</span>}
+                      </label>
+                      <Select
+                        value={mapping[field.key]?.toString() ?? 'unmapped'}
+                        onValueChange={(val) => setMapping(prev => ({
+                          ...prev,
+                          [field.key]: val === 'unmapped' ? undefined : parseInt(val)
+                        }))}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select column..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="unmapped">-- Not Mapped --</SelectItem>
+                          {headers.map((h, i) => (
+                            <SelectItem key={i} value={i.toString()}>{h}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              </div>
+
+              <div className="border-t pt-4">
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Electrical Specifications (optional)</p>
+                <div className="grid grid-cols-2 gap-4">
+                  {electricalFields.map(field => (
+                    <div key={field.key} className="space-y-1">
+                      <label className="text-sm font-medium">{field.label}</label>
+                      <Select
+                        value={mapping[field.key]?.toString() ?? 'unmapped'}
+                        onValueChange={(val) => setMapping(prev => ({
+                          ...prev,
+                          [field.key]: val === 'unmapped' ? undefined : parseInt(val)
+                        }))}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select column..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="unmapped">-- Not Mapped --</SelectItem>
+                          {headers.map((h, i) => (
+                            <SelectItem key={i} value={i.toString()}>{h}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
 
             <div className="flex justify-between pt-4 border-t">
@@ -508,6 +559,7 @@ export function PartsImportDialog({ open: isOpen, onOpenChange, onImported }: Pa
                     <TableHead>Manufacturer</TableHead>
                     <TableHead>Part Number</TableHead>
                     <TableHead>Description</TableHead>
+                    {mapping.voltageType !== undefined && <TableHead>Voltage Type</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -521,6 +573,11 @@ export function PartsImportDialog({ open: isOpen, onOpenChange, onImported }: Pa
                       <TableCell className="max-w-xs truncate">
                         {getPreviewValue(row, mapping.description)}
                       </TableCell>
+                      {mapping.voltageType !== undefined && (
+                        <TableCell className="font-mono text-sm">
+                          {getPreviewValue(row, mapping.voltageType)}
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))}
                 </TableBody>

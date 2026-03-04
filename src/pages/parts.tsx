@@ -8,12 +8,10 @@ import { PartDialog } from "@/components/parts/part-dialog";
 import { PartsImportDialog } from "@/components/parts/parts-import-dialog";
 import { PartsExportDialog } from "@/components/parts/parts-export-dialog";
 import { NuclearEraseDialog } from "@/components/parts/nuclear-erase-dialog";
-import type { PartWithManufacturer } from "@/types/parts";
 
 export function PartsPage() {
   const { parts, loadInitialData } = usePartsStore();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [partToEdit, setPartToEdit] = useState<PartWithManufacturer | null>(null);
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
   const [isExportDialogOpen, setIsExportDialogOpen] = useState(false);
   const [isEraseDialogOpen, setIsEraseDialogOpen] = useState(false);
@@ -21,16 +19,6 @@ export function PartsPage() {
   useEffect(() => {
     loadInitialData();
   }, [loadInitialData]);
-
-  const handleCreate = () => {
-    setPartToEdit(null);
-    setIsDialogOpen(true);
-  };
-
-  const handleEdit = (part: PartWithManufacturer) => {
-    setPartToEdit(part);
-    setIsDialogOpen(true);
-  };
 
   const handleImported = () => {
     loadInitialData();
@@ -58,7 +46,7 @@ export function PartsPage() {
             <Trash2 className="h-4 w-4 mr-2" />
             Erase All
           </Button>
-          <Button onClick={handleCreate}>
+          <Button onClick={() => setIsDialogOpen(true)}>
             <Plus className="h-4 w-4 mr-2" />
             Add Part
           </Button>
@@ -73,14 +61,13 @@ export function PartsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <PartsTable onEdit={handleEdit} />
+          <PartsTable />
         </CardContent>
       </Card>
 
       <PartDialog
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
-        partToEdit={partToEdit}
       />
 
       <PartsImportDialog

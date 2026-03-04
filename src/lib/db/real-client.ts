@@ -175,7 +175,7 @@ export const parts = {
       LIMIT 1
     `, [partNumber, manufacturerId]).then(rows => rows[0] ?? null),
   
-  search: (term: string, manufacturerIds: number[] = [], limit = 50) => {
+  search: (term: string, manufacturerIds: number[] = [], limit = 5000) => {
     const hasTerm = term.trim().length > 0;
     const hasMfrFilter = manufacturerIds.length > 0;
 
@@ -256,13 +256,31 @@ export const partsElectrical = {
     query<{ voltage_type: string }[]>('SELECT DISTINCT voltage_type FROM part_electrical WHERE part_id = ?', [partId])
     ,
 
-  create: (entry: { part_id: number; voltage?: number | null; phase?: string | null; amperage?: number | null; wattage?: number | null; heat_dissipation_btu?: number | null; voltage_type: string }) =>
+  create: (entry: { part_id: number; voltage?: number | null; phase?: string | null; amperage?: number | null; wattage?: number | null; heat_dissipation_btu?: number | null; max_temp_c?: number | null; utilization_default?: number | null; sccr_rating?: number | null; voltage_type: string }) =>
     execute(
-      `INSERT INTO part_electrical (part_id, voltage, phase, amperage, wattage, heat_dissipation_btu, voltage_type)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(part_id, voltage_type) DO UPDATE SET amperage = excluded.amperage, wattage = excluded.wattage, updated_at = CURRENT_TIMESTAMP`,
-      [entry.part_id, entry.voltage ?? null, entry.phase ?? null, entry.amperage ?? null, entry.wattage ?? null, entry.heat_dissipation_btu ?? null, entry.voltage_type]
-    )
+      `INSERT INTO part_electrical (part_id, voltage, phase, amperage, wattage, heat_dissipation_btu, max_temp_c, utilization_default, sccr_rating, voltage_type)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(part_id, voltage_type) DO UPDATE SET
+         voltage = excluded.voltage,
+         phase = excluded.phase,
+         amperage = excluded.amperage,
+         wattage = excluded.wattage,
+         heat_dissipation_btu = excluded.heat_dissipation_btu,
+         max_temp_c = excluded.max_temp_c,
+         utilization_default = excluded.utilization_default,
+         sccr_rating = excluded.sccr_rating,
+         updated_at = CURRENT_TIMESTAMP`,
+      [entry.part_id, entry.voltage ?? null, entry.phase ?? null, entry.amperage ?? null, entry.wattage ?? null, entry.heat_dissipation_btu ?? null, entry.max_temp_c ?? null, entry.utilization_default ?? null, entry.sccr_rating ?? null, entry.voltage_type]
+    ),
+
+  getAllForParts: () =>
+    query<Record<string, unknown>>('SELECT part_id, voltage_type, voltage, phase, amperage, wattage, heat_dissipation_btu, max_temp_c, utilization_default, sccr_rating FROM part_electrical ORDER BY part_id, voltage_type'),
+
+  getByPartId: (partId: number) =>
+    query<Record<string, unknown>>('SELECT * FROM part_electrical WHERE part_id = ? ORDER BY voltage_type', [partId]),
+
+  deleteByPartAndVoltageType: (partId: number, voltageType: string) =>
+    execute('DELETE FROM part_electrical WHERE part_id = ? AND voltage_type = ?', [partId, voltageType]),
 };
 
 // Load Calc APIs

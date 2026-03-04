@@ -19,6 +19,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { CheckCircle2, PenLine, AlertTriangle } from 'lucide-react';
+import { EnclosurePivotSummary } from './enclosure-pivot-summary';
 
 export function ImportPreviewStep() {
   const { matchResults, getPreviewLineItems, selectedVoltageTableId, setSelectedVoltageTableId } = useLoadCalcImportStore();
@@ -90,6 +91,8 @@ export function ImportPreviewStep() {
           </SelectContent>
         </Select>
       </div>
+
+      <EnclosurePivotSummary items={previewItems} />
 
       {/* Preview table */}
       <div className="max-h-[280px] overflow-auto border rounded-md">

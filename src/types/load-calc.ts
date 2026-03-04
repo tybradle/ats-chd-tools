@@ -7,7 +7,20 @@ export type VoltageType =
   | '600VAC_3PH'
   | 'LEGACY';
 
-export type PhaseAssignment = 'L1' | 'L2' | 'L3' | 'N' | 'UNK' | null;
+export type PhaseAssignment = 
+  | 'L1' 
+  | 'L2' 
+  | 'L3' 
+  | 'L1-L2' 
+  | 'L2-L3' 
+  | 'L3-L1' 
+  | 'L1-N' 
+  | 'L2-N' 
+  | 'L3-N' 
+  | 'L1-L2-L3' 
+  | 'N' 
+  | 'UNK' 
+  | null;
 
 export interface LoadCalcProject {
   id: number;
@@ -118,5 +131,6 @@ export const LOAD_CALC_IMPORT_FIELDS = [
   { id: 'description', label: 'Description', required: false },
   { id: 'qty', label: 'Quantity', required: true },
   { id: 'power_group', label: 'Power Group', required: false },
+  { id: 'mounting_location', label: 'Mounting Location (Enclosure)', required: false },
   { id: 'voltage_type', label: 'Voltage Type', required: false },
 ] as const;

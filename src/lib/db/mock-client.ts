@@ -818,9 +818,37 @@ export const partsElectrical = {
   },
   create: async (entry: any) => {
     await mockDelay();
+    // Upsert: check existing by part_id + voltage_type
+    for (const [key, pe] of Array.from(partElectricalStore.entries())) {
+      if (pe.part_id === entry.part_id && pe.voltage_type === entry.voltage_type) {
+        const updated = { ...pe, ...entry, id: pe.id, updated_at: new Date().toISOString() };
+        partElectricalStore.set(key, updated);
+        return { rowsAffected: 1, lastInsertId: pe.id };
+      }
+    }
     const id = partElectricalId++;
     partElectricalStore.set(id, { id, ...entry, created_at: new Date().toISOString(), updated_at: new Date().toISOString() });
     return { rowsAffected: 1, lastInsertId: id };
+  },
+  getAllForParts: async () => {
+    await mockDelay();
+    return Array.from(partElectricalStore.values()).sort((a: any, b: any) => a.part_id - b.part_id || (a.voltage_type || '').localeCompare(b.voltage_type || ''));
+  },
+  getByPartId: async (partId: number) => {
+    await mockDelay();
+    return Array.from(partElectricalStore.values())
+      .filter(pe => pe.part_id === partId)
+      .sort((a: any, b: any) => (a.voltage_type || '').localeCompare(b.voltage_type || ''));
+  },
+  deleteByPartAndVoltageType: async (partId: number, voltageType: string) => {
+    await mockDelay();
+    for (const [key, pe] of Array.from(partElectricalStore.entries())) {
+      if (pe.part_id === partId && pe.voltage_type === voltageType) {
+        partElectricalStore.delete(key);
+        return { rowsAffected: 1, lastInsertId: undefined };
+      }
+    }
+    return { rowsAffected: 0, lastInsertId: undefined };
   }
 };
 

@@ -100,14 +100,56 @@ export function calculateTotalAmperes(resolved: ResolvedLineItem[]): number {
 
 /**
  * Calculate per-phase loading in watts for 3-phase tables.
- * Only items with phase_assignment L1/L2/L3 contribute.
+ * Correctly distributes load for compound assignments (e.g. L1-L2 splits 50/50).
  */
 export function calculatePhaseLoading(resolved: ResolvedLineItem[]): PhaseLoading {
   const loading: PhaseLoading = { L1: 0, L2: 0, L3: 0 };
   for (const r of resolved) {
     const phase = r.lineItem.phase_assignment as PhaseAssignment;
-    if (phase === 'L1' || phase === 'L2' || phase === 'L3') {
-      loading[phase] += r.lineItem.qty * r.lineItem.utilization_pct * r.wattage;
+    const load = r.lineItem.qty * r.lineItem.utilization_pct * r.wattage;
+
+    switch (phase) {
+      case 'L1':
+        loading.L1 += load;
+        break;
+      case 'L2':
+        loading.L2 += load;
+        break;
+      case 'L3':
+        loading.L3 += load;
+        break;
+      case 'L1-L2':
+        loading.L1 += load / 2;
+        loading.L2 += load / 2;
+        break;
+      case 'L2-L3':
+        loading.L2 += load / 2;
+        loading.L3 += load / 2;
+        break;
+      case 'L3-L1':
+        loading.L3 += load / 2;
+        loading.L1 += load / 2;
+        break;
+      case 'L1-N':
+        loading.L1 += load;
+        break;
+      case 'L2-N':
+        loading.L2 += load;
+        break;
+      case 'L3-N':
+        loading.L3 += load;
+        break;
+      case 'L1-L2-L3':
+        loading.L1 += load / 3;
+        loading.L2 += load / 3;
+        loading.L3 += load / 3;
+        break;
+      default:
+        // Fallback for unassigned or unrecognized: treat as balanced 3-phase
+        loading.L1 += load / 3;
+        loading.L2 += load / 3;
+        loading.L3 += load / 3;
+        break;
     }
   }
   loading.L1 = Math.round(loading.L1 * 100) / 100;

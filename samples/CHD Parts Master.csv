@@ -1,0 +1,3 @@
+Manufacturer,PartNumber,Description,VoltageType,VoltageValue,Phase,Amperage,Wattage,HeatBTU
+TestMfr,TEST-001,Test Part 1,120VAC_1PH,120,1,1.5,180,614
+TestMfr,TEST-002,Test Part 2,24VAC,,1,0.5,,

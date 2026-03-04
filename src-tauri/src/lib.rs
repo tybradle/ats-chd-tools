@@ -37,6 +37,12 @@ pub fn run() {
             sql: include_str!("../migrations/005_load_calc_tables.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 6,
+            description: "Add sccr_rating to part_electrical",
+            sql: include_str!("../migrations/006_part_electrical_sccr.sql"),
+            kind: MigrationKind::Up,
+        },
     ];
 
     tauri::Builder::default()

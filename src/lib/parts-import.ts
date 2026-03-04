@@ -1,4 +1,4 @@
-import { manufacturers, categories, parts } from '@/lib/db/client';
+import { manufacturers, categories, parts, partsElectrical } from '@/lib/db/client';
 import type { CSVRow } from '@/types/bom';
 
 export interface PartsColumnMapping {
@@ -8,14 +8,26 @@ export interface PartsColumnMapping {
   secondaryDescription?: number;
   unit?: number;
   category?: number;
+  voltageType?: number;
+  amperage?: number;
+  wattage?: number;
+  heatDissipationBtu?: number;
+  maxTempC?: number;
+  utilizationDefault?: number;
+  sccrRating?: number;
 }
 
 export interface PartsImportResult {
   created: number;
   updated: number;
   skipped: number;
+  electricalCreated: number;
   errors: Array<{ rowIndex: number; message: string }>;
 }
+
+const VALID_VOLTAGE_TYPES = new Set([
+  'DC', '120VAC_1PH', '230VAC_3PH', '480VAC_3PH', '480VAC_1PH', '600VAC_3PH', 'LEGACY'
+]);
 
 /**
  * Normalize a string value from CSV/Excel
@@ -23,6 +35,17 @@ export interface PartsImportResult {
 function normalizeValue(value: unknown): string {
   if (value === null || value === undefined) return '';
   return String(value).trim().replace(/\s+/g, ' ');
+}
+
+/**
+ * Parse a numeric value from CSV/Excel, returning null if not a valid number
+ */
+function parseNumeric(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  const str = String(value).trim();
+  if (str === '') return null;
+  const num = parseFloat(str);
+  return isNaN(num) ? null : num;
 }
 
 /**
@@ -37,6 +60,7 @@ export async function importPartsFromRows(
     created: 0,
     updated: 0,
     skipped: 0,
+    electricalCreated: 0,
     errors: []
   };
 
@@ -143,8 +167,10 @@ export async function importPartsFromRows(
 
       // Check if part exists (duplicate detection)
       const existingPart = await parts.getByKey(partNumber, manufacturerId!);
+      let partId: number;
 
       if (existingPart) {
+        partId = existingPart.id;
         // UPDATE existing part
         const updates: {
           part_number?: string;
@@ -180,7 +206,7 @@ export async function importPartsFromRows(
           continue;
         }
 
-        await parts.create({
+        const createResult = await parts.create({
           part_number: partNumber,
           manufacturer_id: manufacturerId!,
           description,
@@ -189,7 +215,33 @@ export async function importPartsFromRows(
           unit: unit || 'EA'
         });
 
+        if (createResult.lastInsertId) {
+          partId = createResult.lastInsertId;
+        } else {
+          // Fallback: look up the part we just created
+          const newPart = await parts.getByKey(partNumber, manufacturerId!);
+          partId = newPart!.id;
+        }
         result.created++;
+      }
+
+      // Handle electrical data if voltage_type is mapped and non-empty
+      const voltageTypeRaw = mapping.voltageType !== undefined
+        ? normalizeValue(row[headers[mapping.voltageType]]).toUpperCase()
+        : '';
+
+      if (voltageTypeRaw && VALID_VOLTAGE_TYPES.has(voltageTypeRaw)) {
+        await partsElectrical.create({
+          part_id: partId,
+          voltage_type: voltageTypeRaw,
+          amperage: mapping.amperage !== undefined ? parseNumeric(row[headers[mapping.amperage]]) : null,
+          wattage: mapping.wattage !== undefined ? parseNumeric(row[headers[mapping.wattage]]) : null,
+          heat_dissipation_btu: mapping.heatDissipationBtu !== undefined ? parseNumeric(row[headers[mapping.heatDissipationBtu]]) : null,
+          max_temp_c: mapping.maxTempC !== undefined ? parseNumeric(row[headers[mapping.maxTempC]]) : null,
+          utilization_default: mapping.utilizationDefault !== undefined ? parseNumeric(row[headers[mapping.utilizationDefault]]) : null,
+          sccr_rating: mapping.sccrRating !== undefined ? parseNumeric(row[headers[mapping.sccrRating]]) : null,
+        });
+        result.electricalCreated++;
       }
     } catch (error) {
       console.error(`Error importing row ${i + 1}:`, error);

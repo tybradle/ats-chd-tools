@@ -20,6 +20,7 @@ import {
 import { Trash2, AlertCircle, ChevronDown, ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { EditableCell } from "@/components/shared/editable-cell";
 import type { LoadCalcLineItem, PhaseAssignment } from '@/types/load-calc';
 
 const PHASE_OPTIONS: { value: string; label: string }[] = [
@@ -30,66 +31,6 @@ const PHASE_OPTIONS: { value: string; label: string }[] = [
   { value: 'N', label: 'N' },
   { value: 'UNK', label: 'UNK' },
 ];
-
-interface EditableCellProps {
-  value: string | number;
-  type?: 'text' | 'number';
-  disabled?: boolean;
-  min?: number;
-  max?: number;
-  step?: number;
-  className?: string;
-  onSave: (value: string) => void;
-}
-
-function EditableCell({ value, type = 'text', disabled, min, max, step, className, onSave }: EditableCellProps) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(String(value));
-
-  const handleFocus = () => {
-    setDraft(String(value));
-    setEditing(true);
-  };
-
-  const handleBlur = () => {
-    setEditing(false);
-    const trimmed = draft.trim();
-    if (trimmed !== String(value)) {
-      onSave(trimmed);
-    }
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') {
-      (e.target as HTMLInputElement).blur();
-    } else if (e.key === 'Escape') {
-      setDraft(String(value));
-      setEditing(false);
-    }
-  };
-
-  if (disabled) {
-    return <span className={cn("text-xs", className)}>{value}</span>;
-  }
-
-  return (
-    <Input
-      type={type}
-      value={editing ? draft : String(value)}
-      min={min}
-      max={max}
-      step={step}
-      className={cn(
-        "h-7 text-xs px-2 py-0 border-transparent bg-transparent hover:border-input focus:border-input rounded-sm",
-        className
-      )}
-      onFocus={handleFocus}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={handleBlur}
-      onKeyDown={handleKeyDown}
-    />
-  );
-}
 
 export function LineItemTable() {
   const {

@@ -1,5 +1,10 @@
-import { parts } from '@/lib/db/client';
+import { parts, partsElectrical } from '@/lib/db/client';
 import type { MatchResult, ImportMatchingConfig } from '@/types/load-calc';
+
+export interface EnhancedMatchResult extends MatchResult {
+  matchedVoltages?: string[];
+  voltageMismatch?: boolean;
+}
 
 /**
  * Normalize a string for matching
@@ -105,7 +110,7 @@ export async function matchRow(
   partNumberField: string,
   manufacturerField: string | undefined,
   config: ImportMatchingConfig
-): Promise<MatchResult> {
+): Promise<EnhancedMatchResult> {
   const { partNumber, manufacturer } = extractManufacturerAndPart(row, partNumberField, manufacturerField);
   
   if (!partNumber) {
@@ -121,6 +126,12 @@ export async function matchRow(
   
   const match = await findExactMatch(partNumber, config, manufacturer);
   
+  let matchedVoltages: string[] = [];
+  if (match.partId) {
+    const specs = await partsElectrical.getVoltageTypesForPart(match.partId);
+    matchedVoltages = specs.map(s => s.voltage_type);
+  }
+
   return {
     rowIndex,
     partId: match.partId,
@@ -128,7 +139,8 @@ export async function matchRow(
     state: match.confidence >= config.matchThreshold ? 'matched' : 'unmatched',
     matchedPartNumber: match.matchedPartNumber || null,
     matchedManufacturer: match.matchedManufacturer || null,
-    manualEntry: null
+    manualEntry: null,
+    matchedVoltages
   };
 }
 
@@ -141,8 +153,8 @@ export async function matchAllRows(
   manufacturerField: string | undefined,
   config: ImportMatchingConfig,
   onProgress?: (processed: number, total: number) => void
-): Promise<MatchResult[]> {
-  const results: MatchResult[] = [];
+): Promise<EnhancedMatchResult[]> {
+  const results: EnhancedMatchResult[] = [];
   const BATCH_SIZE = 50; // Process in batches to avoid overwhelming the database
   
   for (let i = 0; i < rows.length; i += BATCH_SIZE) {

@@ -11,16 +11,15 @@ vi.mock('@/stores/parts-store', () => ({
 
 const mockedUsePartsStore = usePartsStore as unknown as Mock;
 
-// Mock ResizeObserver which is used by some UI components
-vi.stubGlobal('ResizeObserver', vi.fn().mockImplementation(() => ({
-    observe: vi.fn(),
-    unobserve: vi.fn(),
-    disconnect: vi.fn(),
-})));
+// Mock ResizeObserver as a proper class (required by @tanstack/react-virtual)
+class MockResizeObserver {
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
+}
+vi.stubGlobal('ResizeObserver', MockResizeObserver);
 
 describe('PartsTable Render Test', () => {
-  const mockOnEdit = vi.fn();
-
   beforeEach(() => {
     vi.clearAllMocks();
     mockedUsePartsStore.mockReturnValue({
@@ -29,6 +28,7 @@ describe('PartsTable Render Test', () => {
         { id: 1, name: 'Manufacturer 1' },
         { id: 2, name: 'Manufacturer 2' }
       ],
+      categories: [],
       deletePart: vi.fn(),
       searchQuery: '',
       setSearchQuery: vi.fn(),
@@ -37,26 +37,32 @@ describe('PartsTable Render Test', () => {
       clearFilters: vi.fn(),
       searchParts: vi.fn(),
       isLoading: false,
+      electricalCache: {},
+      electricalLoading: {},
+      loadElectricalForPart: vi.fn(),
+      updatePartInline: vi.fn(),
+      upsertElectrical: vi.fn(),
+      deleteElectrical: vi.fn(),
     });
   });
 
   it('renders PartsTable and UI elements correctly', () => {
-    render(<PartsTable onEdit={mockOnEdit} />);
-    
+    render(<PartsTable />);
+
     // Check for search input
     expect(screen.getByPlaceholderText(/Search parts.../i)).toBeInTheDocument();
-    
+
     // Check for Manufacturers button (DropdownMenuTrigger)
     expect(screen.getByRole('button', { name: /Manufacturers/i })).toBeInTheDocument();
   });
 
-  it('renders parts in the table', () => {
+  it('renders parts count in footer', () => {
     mockedUsePartsStore.mockReturnValue({
       parts: [
-        { 
-          id: 1, 
-          part_number: 'PART-001', 
-          manufacturer_name: 'Manufacturer 1', 
+        {
+          id: 1,
+          part_number: 'PART-001',
+          manufacturer_name: 'Manufacturer 1',
           description: 'Test Part',
           unit: 'EA',
           category_id: 1,
@@ -66,6 +72,7 @@ describe('PartsTable Render Test', () => {
         }
       ],
       manufacturers: [{ id: 1, name: 'Manufacturer 1' }],
+      categories: [],
       deletePart: vi.fn(),
       searchQuery: '',
       setSearchQuery: vi.fn(),
@@ -74,11 +81,18 @@ describe('PartsTable Render Test', () => {
       clearFilters: vi.fn(),
       searchParts: vi.fn(),
       isLoading: false,
+      electricalCache: {},
+      electricalLoading: {},
+      loadElectricalForPart: vi.fn(),
+      updatePartInline: vi.fn(),
+      upsertElectrical: vi.fn(),
+      deleteElectrical: vi.fn(),
     });
 
-    render(<PartsTable onEdit={mockOnEdit} />);
-    
-    expect(screen.getByText('PART-001')).toBeInTheDocument();
-    expect(screen.getByText('Manufacturer 1')).toBeInTheDocument();
+    render(<PartsTable />);
+
+    // Virtualizer doesn't render rows in JSDOM (no container dimensions),
+    // but footer shows correct count
+    expect(screen.getByText('1 parts')).toBeInTheDocument();
   });
 });

@@ -376,6 +376,8 @@ export const useLoadCalcProjectStore = create<LoadCalcProjectState>((set, get) =
       const table = get().currentVoltageTable;
       if (table) {
         await get().fetchLineItems(table.id);
+        // Trigger reactive calculation
+        get().validateAndCalculate();
       }
       toast.success('Added to project');
     } catch (error) {
@@ -390,6 +392,8 @@ export const useLoadCalcProjectStore = create<LoadCalcProjectState>((set, get) =
       const table = get().currentVoltageTable;
       if (table) {
         await get().fetchLineItems(table.id);
+        // Trigger reactive calculation (debounced by UI if needed, but here simple)
+        get().validateAndCalculate();
       }
     } catch (error) {
       console.error('Failed to update line item:', error);
@@ -403,6 +407,8 @@ export const useLoadCalcProjectStore = create<LoadCalcProjectState>((set, get) =
       const table = get().currentVoltageTable;
       if (table) {
         await get().fetchLineItems(table.id);
+        // Trigger reactive calculation
+        get().validateAndCalculate();
       }
       toast.success('Line item deleted');
     } catch (error) {

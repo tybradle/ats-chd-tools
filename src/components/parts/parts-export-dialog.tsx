@@ -89,6 +89,7 @@ export function PartsExportDialog({ open: isOpen, onOpenChange, parts }: PartsEx
               <li>Secondary Description</li>
               <li>Unit</li>
               <li>Category</li>
+              <li>Electrical specs (Voltage Type, Amperage, Wattage, Heat Dissipation, Max Temp, Utilization, SCCR)</li>
             </ul>
           </div>
         </div>

@@ -20,7 +20,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { PartWithManufacturer } from "@/types/parts";
 
 const partSchema = z.object({
   part_number: z.string().min(1, "Part number is required"),
@@ -36,12 +35,11 @@ type PartFormValues = z.infer<typeof partSchema>;
 interface PartDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  partToEdit?: PartWithManufacturer | null;
 }
 
-export function PartDialog({ open, onOpenChange, partToEdit }: PartDialogProps) {
-  const { manufacturers, categories, addPart, updatePart } = usePartsStore();
-  
+export function PartDialog({ open, onOpenChange }: PartDialogProps) {
+  const { manufacturers, categories, addPart } = usePartsStore();
+
   const form = useForm<PartFormValues>({
     resolver: zodResolver(partSchema),
     defaultValues: {
@@ -55,16 +53,7 @@ export function PartDialog({ open, onOpenChange, partToEdit }: PartDialogProps) 
   });
 
   useEffect(() => {
-    if (partToEdit) {
-      form.reset({
-        part_number: partToEdit.part_number,
-        manufacturer_id: partToEdit.manufacturer_id,
-        description: partToEdit.description,
-        secondary_description: partToEdit.secondary_description || "",
-        category_id: partToEdit.category_id || undefined,
-        unit: partToEdit.unit,
-      });
-    } else {
+    if (open) {
       form.reset({
         part_number: "",
         manufacturer_id: 0,
@@ -74,23 +63,15 @@ export function PartDialog({ open, onOpenChange, partToEdit }: PartDialogProps) 
         unit: "EA",
       });
     }
-  }, [partToEdit, form, open]);
+  }, [open, form]);
 
   const onSubmit = async (data: PartFormValues) => {
     try {
-      if (partToEdit) {
-        await updatePart(partToEdit.id, {
-          ...data,
-          secondary_description: data.secondary_description || null,
-          category_id: data.category_id || null,
-        });
-      } else {
-        await addPart({
-          ...data,
-          secondary_description: data.secondary_description || null,
-          category_id: data.category_id || null,
-        });
-      }
+      await addPart({
+        ...data,
+        secondary_description: data.secondary_description || null,
+        category_id: data.category_id || null,
+      });
       onOpenChange(false);
     } catch (error) {
       console.error("Failed to save part:", error);
@@ -101,7 +82,7 @@ export function PartDialog({ open, onOpenChange, partToEdit }: PartDialogProps) 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>{partToEdit ? "Edit Part" : "Add New Part"}</DialogTitle>
+          <DialogTitle>Add New Part</DialogTitle>
         </DialogHeader>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
           <div className="grid grid-cols-4 items-center gap-4">
@@ -161,7 +142,7 @@ export function PartDialog({ open, onOpenChange, partToEdit }: PartDialogProps) 
               )}
             </div>
           </div>
-          
+
           <div className="grid grid-cols-4 items-center gap-4">
             <Label htmlFor="secondary_description" className="text-right">
               2nd Desc
@@ -219,7 +200,7 @@ export function PartDialog({ open, onOpenChange, partToEdit }: PartDialogProps) 
               Cancel
             </Button>
             <Button type="submit">
-              {partToEdit ? "Save Changes" : "Create Part"}
+              Create Part
             </Button>
           </DialogFooter>
         </form>
