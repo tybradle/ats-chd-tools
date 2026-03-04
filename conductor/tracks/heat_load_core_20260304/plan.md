@@ -23,6 +23,6 @@
     - [x] Flag parts that exist in the library but lack specs for the requested voltage.
 - [x] Task: Pivot-Style Import Preview [checkpoint: verified]
     - [x] Implement a grouped summary in `ImportPreviewStep` showing counts per Enclosure and Voltage Type.
-    - [x] Support "Smart Routing" where items are automatically queued for their respective tables.
+    - [x] Support "Smart Routing" where items are automatically queued for their respective tables. [checkpoint: verified]
 - [x] Task: Conductor - User Manual Verification 'Phase 2: Smart Import' (Protocol in workflow.md) [x]
 

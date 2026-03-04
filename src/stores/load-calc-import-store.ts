@@ -351,7 +351,7 @@ export const useLoadCalcImportStore = create<LoadCalcImportState>((set, get) => 
     return preview;
   },
 
-  importToDatabase: async (voltageTableId) => {
+  importToDatabase: async () => {
     set({ isImporting: true });
     try {
       const { rows, matchResults, mappings } = get();
@@ -359,64 +359,96 @@ export const useLoadCalcImportStore = create<LoadCalcImportState>((set, get) => 
       if (rows.length === 0) {
         throw new Error('No data to import');
       }
-      
-      if (!voltageTableId) {
-        throw new Error('No voltage table selected');
-      }
-      
-      // Prepare line items for import
-      const lineItems: Omit<LoadCalcLineItem, 'id' | 'created_at' | 'updated_at'>[] = [];
+
+      // 1. Group items by Mounting Location and Voltage Type
+      // We need to resolve which table each item belongs to.
+      const groups = new Map<string, Omit<LoadCalcLineItem, 'id' | 'created_at' | 'updated_at' | 'voltage_table_id'>[]>();
       
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i];
         const matchResult = matchResults[i];
         
-        // Skip items that are pending or skipped
-        if (!matchResult || matchResult.state === 'pending' || matchResult.state === 'skipped') {
+        if (!matchResult || matchResult.state === 'pending' || matchResult.state === 'skipped' || matchResult.state === 'unmatched') {
           continue;
         }
-        
-        // Extract data from row
+
+        const mountingLocation = String(row[mappings['mounting_location']] || 'UNASSIGNED').trim();
+        // Use the mapped voltage type from EPLAN or default to 'UNKNOWN'
+        const voltageType = String(row[mappings['voltage_type']] || 'UNKNOWN').trim();
+        const key = `${mountingLocation}|${voltageType}`;
+
         const qty = parseFloat(String(row[mappings['qty']] || '1')) || 1;
         const description = matchResult.state === 'manual' && matchResult.manualEntry?.description
           ? matchResult.manualEntry.description
           : String(row[mappings['description']] || '');
-        
         const powerGroup = mappings['power_group'] ? String(row[mappings['power_group']] || '') : null;
-        
-        // Create line item
-        const lineItem: Omit<LoadCalcLineItem, 'id' | 'created_at' | 'updated_at'> = {
-          voltage_table_id: voltageTableId,
+
+        const lineItem: Omit<LoadCalcLineItem, 'id' | 'created_at' | 'updated_at' | 'voltage_table_id'> = {
           part_id: matchResult.state === 'matched' ? matchResult.partId : null,
           manual_part_number: matchResult.state === 'manual' ? matchResult.manualEntry?.partNumber : null,
           description: description || null,
           qty,
-          utilization_pct: 1.0, // Default to 100% utilization
+          utilization_pct: 1.0,
           amperage_override: matchResult.state === 'manual' ? matchResult.manualEntry?.amperage : null,
           wattage_override: matchResult.state === 'manual' ? matchResult.manualEntry?.wattage : null,
           heat_dissipation_override: matchResult.state === 'manual' ? matchResult.manualEntry?.heatDissipation : null,
           power_group: powerGroup,
-          phase_assignment: null, // Default phase assignment
+          phase_assignment: null,
           sort_order: i
         };
+
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key)!.push(lineItem);
+      }
+
+      if (groups.size === 0) {
+        throw new Error('No valid items found to import.');
+      }
+
+      // 2. Map groups to existing or new tables
+      // For v1 of Smart Routing, we'll require the table to exist or be created manually.
+      // But to be helpful, if only one table is selected in UI, we'll use that as fallback if routing fails.
+      const fallbackTableId = get().selectedVoltageTableId;
+      
+      let totalImported = 0;
+      const { loadCalcVoltageTables, bomLocations } = await import('@/lib/db/client');
+      const project = (await import('./load-calc-project-store')).useLoadCalcProjectStore.getState().currentProject;
+      
+      if (!project) throw new Error('No project selected');
+
+      // Fetch all tables for this project to look up targets
+      const tables = await loadCalcVoltageTables.getByProject(project.id);
+      const locations = await bomLocations.getByProject(project.bom_package_id || -1);
+
+      for (const [key, items] of groups.entries()) {
+        const [locName, vType] = key.split('|');
         
-        lineItems.push(lineItem);
+        // Find a matching location and table
+        const loc = locations.find(l => l.name.toLowerCase() === locName.toLowerCase());
+        const targetTable = tables.find(t => 
+          t.location_id === (loc?.id || null) && 
+          String(t.voltage_type).toLowerCase() === vType.toLowerCase()
+        );
+
+        const finalTableId = targetTable?.id || fallbackTableId;
+
+        if (!finalTableId) {
+          console.warn(`Could not route items for ${key} and no fallback table selected. Skipping.`);
+          continue;
+        }
+
+        // Add table ID to items and bulk create
+        const itemsWithId = items.map(it => ({ ...it, voltage_table_id: finalTableId }));
+        const results = await loadCalcLineItems.bulkCreate(itemsWithId);
+        totalImported += results.reduce((sum, r) => sum + r.rowsAffected, 0);
       }
       
-      if (lineItems.length === 0) {
-        throw new Error('No valid items to import (all items are pending or skipped)');
-      }
-      
-      // Import to database
-      const results = await loadCalcLineItems.bulkCreate(lineItems);
-      const totalImported = results.reduce((sum, r) => sum + r.rowsAffected, 0);
-      
-      toast.success(`Successfully imported ${totalImported} items`);
+      toast.success(`Smart Import Complete: ${totalImported} items routed.`);
       set({ isImporting: false, step: 'complete', lastImportCount: totalImported });
     } catch (error) {
       console.error('Import failed:', error);
       toast.error(`Failed to import: ${error instanceof Error ? error.message : 'Unknown error'}`);
       set({ isImporting: false });
     }
-  }
+  },
 }));
