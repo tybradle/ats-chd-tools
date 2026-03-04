@@ -59,13 +59,14 @@ Before marking a track as complete, the agent MUST:
 
 ## Quality Gates
 
-Before marking any task complete, verify:
-- [ ] All tests pass
-- [ ] Code coverage meets requirements (>80%)
-- [ ] Code follows project's code style guidelines
-- [ ] Type safety is enforced
-- [ ] No linting or static analysis errors
-- [ ] Documentation updated if needed
+A task MUST NOT be marked as complete `[x]` until the following Quality Gate commands pass without errors:
+
+1.  **Type Safety**: `npx tsc --noEmit` (Must have 0 TypeScript errors)
+2.  **Code Style**: `npm run lint` (Must have 0 linting violations)
+3.  **Logic Verification**: `npm test` (All relevant unit tests must pass)
+4.  **Production Readiness**: `npm run build` (Verified at the end of each Phase)
+
+If any command fails, the agent MUST resolve the errors before proceeding.
 
 ## Commit Guidelines
 
