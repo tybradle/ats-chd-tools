@@ -16,8 +16,15 @@ import type {
   VoltageType
 } from '@/types/load-calc';
 import type { BOMLocation } from '@/types/bom';
-import type { TableCalculationResult } from '@/lib/load-calc/calculations';
-import type { ValidationIssue } from '@/lib/load-calc/validation';
+import { 
+  calculateTableResults,
+  type TableCalculationResult 
+} from '@/lib/load-calc/calculations';
+import {
+  validateLineItems,
+  hasErrors,
+  type ValidationIssue
+} from '@/lib/load-calc/validation';
 import { 
   aggregateHeatWattsByLocation, 
   aggregateLoadingByVoltageTable, 
@@ -429,7 +436,6 @@ export const useLoadCalcProjectStore = create<LoadCalcProjectState>((set, get) =
 
     try {
       // Run validation
-      const { validateLineItems, hasErrors } = await import('@/lib/load-calc/validation');
       const issues = validateLineItems(lineItems, currentVoltageTable.voltage_type);
       set({ validationIssues: issues });
 
@@ -440,7 +446,6 @@ export const useLoadCalcProjectStore = create<LoadCalcProjectState>((set, get) =
       }
 
       // Run calculations
-      const { calculateTableResults } = await import('@/lib/load-calc/calculations');
       const result = await calculateTableResults(lineItems, currentVoltageTable.voltage_type);
       set({ calculationResult: result, isCalculating: false });
 

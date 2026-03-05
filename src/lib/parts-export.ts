@@ -1,4 +1,5 @@
 import { save } from '@tauri-apps/plugin-dialog';
+import { writeFile } from '@tauri-apps/plugin-fs';
 import * as XLSX from 'xlsx';
 import type { PartWithManufacturer, PartExportRow } from '@/types/parts';
 import { isTauri } from '@/lib/db/client';
@@ -160,7 +161,6 @@ export async function exportPartsToCSV(parts: PartWithManufacturer[], filename =
     });
 
     if (filePath) {
-      const { writeFile } = await import('@tauri-apps/plugin-fs');
       const encoder = new TextEncoder();
       await writeFile(filePath, encoder.encode(csv));
     }
@@ -189,7 +189,6 @@ export async function exportPartsToXLSX(parts: PartWithManufacturer[], filename 
     });
 
     if (filePath) {
-      const { writeFile } = await import('@tauri-apps/plugin-fs');
       await writeFile(filePath, xlsx);
     }
   } else {

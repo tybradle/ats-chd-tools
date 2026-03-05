@@ -8,6 +8,8 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
 import { invoke } from '@tauri-apps/api/core';
+import { getVersion } from '@tauri-apps/api/app';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import { save, open } from '@tauri-apps/plugin-dialog';
 import { isTauri, closeDb } from '@/lib/db/client';
 import * as appSettings from '@/lib/settings/app-settings';
@@ -53,7 +55,6 @@ export function SettingsPage() {
     const loadVersion = async () => {
       try {
         if (isTauri) {
-          const { getVersion } = await import('@tauri-apps/api/app');
           const version = await getVersion();
           setAppVersion(version);
         } else {
@@ -241,7 +242,6 @@ export function SettingsPage() {
       // Close the window after a short delay to allow toast to show
       setTimeout(async () => {
         if (isTauri) {
-          const { getCurrentWindow } = await import('@tauri-apps/api/window');
           await getCurrentWindow().close();
         }
       }, 1500);
