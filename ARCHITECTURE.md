@@ -8,7 +8,7 @@
 
 | Layer | Technology | Version |
 |-------|-----------|---------|
-| Desktop Framework | Tauri | 2.0 |
+| Desktop Framework | Tauri | 2.9 |
 | Frontend Framework | React | 19 |
 | Language | TypeScript | 5.9 |
 | Build Tool | Vite | 7.2 |
@@ -46,276 +46,116 @@ ats-chd-tools/
 │   ├── components/
 │   │   ├── ui/                   # shadcn/ui components (DO NOT MODIFY)
 │   │   ├── layout/               # App shell and navigation
-│   │   └── bom/                  # BOM module components
+│   │   ├── bom/                  # BOM module components
+│   │   └── load-calc/            # Heat/Load Calc components
 │   ├── pages/                    # Route/page components
 │   │   ├── home.tsx
-│   │   ├── bom.tsx              # BOM projects list
-│   │   ├── bom-project.tsx      # BOM project detail
-│   │   ├── parts.tsx
+│   │   ├── bom.tsx               # BOM projects list
+│   │   ├── bom-project.tsx       # BOM project detail
+│   │   ├── parts.tsx             # Master catalog
+│   │   ├── load-calc.tsx         # Heat/Load Calculator
 │   │   └── settings.tsx
 │   ├── lib/
 │   │   ├── db/
-│   │   │   └── client.ts        # Database client, all queries
-│   │   ├── csv-parser.ts        # CSV import utilities
-│   │   ├── excel-parser.ts      # Excel import utilities
-│   │   ├── export-utils.ts      # Export format generators
-│   │   └── utils.ts             # cn() utility
+│   │   │   └── client.ts         # Database client, all queries
+│   │   ├── load-calc/            # Calculation logic
+│   │   ├── csv-parser.ts         # CSV import utilities
+│   │   ├── excel-parser.ts       # Excel import utilities
+│   │   ├── export-utils.ts       # Export format generators
+│   │   └── utils.ts              # cn() utility
 │   ├── stores/                   # Zustand state stores
-│   │   └── bom-store.ts         # BOM module state
+│   │   ├── bom-store.ts          # BOM module state
+│   │   ├── parts-store.ts        # Parts Library state
+│   │   └── load-calc-project-store.ts # Heat/Load module state
 │   ├── types/                    # TypeScript interfaces
-│   │   └── bom.ts
-│   ├── App.tsx                   # Route configuration
-│   ├── main.tsx                  # React entry point
-│   └── index.css                 # Tailwind imports
+│   │   ├── bom.ts
+│   │   └── load-calc.ts
+│   ├── App.tsx                    # Route configuration
+│   ├── main.tsx                   # React entry point
+│   └── index.css                  # Tailwind imports
 │
 ├── src-tauri/                    # Rust backend
 │   ├── src/
-│   │   ├── main.rs              # Binary entry point
-│   │   └── lib.rs               # Tauri app setup + migrations
-│   ├── migrations/               # SQLite migration files
-│   │   ├── 001_initial.sql      # Core schema (parts, manufacturers, etc.)
-│   │   └── 002_bom_tables.sql   # BOM module tables
+│   │   ├── main.rs               # Binary entry point
+│   │   └── lib.rs                # Tauri app setup + migrations
+│   ├── migrations/                # SQLite migration files
+│   │   ├── 001_initial.sql       # Core schema (parts, manufacturers, etc.)
+│   │   ├── 002_bom_tables.sql    # BOM module tables
+│   │   └── 005_load_calc_tables.sql # Heat/Load Calculator tables
 │   ├── capabilities/
-│   │   └── default.json         # Tauri permissions
-│   ├── icons/                    # App icons (Windows, macOS, etc.)
-│   ├── Cargo.toml               # Rust dependencies
-│   ├── tauri.conf.json          # Tauri config (window, bundle, etc.)
-│   └── build.rs                 # Build script
+│   │   └── default.json          # Tauri permissions
+│   ├── icons/                     # App icons (Windows, macOS, etc.)
+│   ├── Cargo.toml                # Rust dependencies
+│   ├── tauri.conf.json           # Tauri config (window, bundle, etc.)
+│   └── build.rs                  # Build script
 │
 ├── public/                       # Static assets
 ├── docs/                         # Documentation
-│   └── plans/                    # Implementation plans
-├── .github/workflows/            # CI/CD
+│   ├── archive/                  # Legacy and report archives
+│   └── architecture/             # Architecture decision records
+├── .github/workflows/             # CI/CD
 │   └── build-windows.yml
 ├── package.json
 ├── tsconfig.json, tsconfig.app.json, tsconfig.node.json
 ├── vite.config.ts
 ├── eslint.config.js
-├── components.json              # shadcn/ui config
-├── AGENTS.md                    # AI agent guidelines
+├── components.json               # shadcn/ui config
+├── AGENTS.md                     # AI agent guidelines
 └── README.md
 ```
 
-## Core Components
+## Core Modules
 
-### Frontend Architecture
+### 1. BOM Translation (Complete)
+Primary module for converting Bills of Materials between formats (CSV, Excel, XML, EPLAN). Organized by Job Project → Package hierarchy. Features inline editing with TanStack Table and linkage to the master Parts Library.
 
-#### Routing Layer (`src/App.tsx`, `src/main.tsx`)
-- **Entry**: `main.tsx` renders React app with StrictMode
-- **Router**: `App.tsx` configures React Router with:
-  - `<RootLayout>` wraps all routes (provides sidebar nav)
-  - Routes: `/` (home), `/bom`, `/bom/:projectId`, `/parts`, `/settings`
-  - `<Toaster>` for notifications (bottom-right)
+### 2. Parts Library (Complete)
+Master parts catalog with full-text search (SQLite FTS5). Tracks manufacturers, hierarchical categories, and electrical specifications. Shared across all modules for part lookups.
 
-#### Layout Layer (`src/components/layout/root-layout.tsx`)
-- Sidebar navigation (56px width)
-- Main content area with scroll
-- Navigation items: Home, BOM Translation, Parts Library, Settings
-- NavLink with active state styling
+### 3. Heat/Load Calculator (v1 Complete)
+Electrical calculation module supporting granular phase assignments and real-time reactive calculations. Features location-aware EPLAN imports and "Smart Routing" for multi-enclosure projects.
 
-#### Page Layer (`src/pages/*.tsx`)
-- Route components rendered by React Router
-- Use Zustand stores for state
-- Compose domain-specific components
+### 4. Quoting (Active)
+Pricing, cost estimation, and quote generation workflow currently in development.
 
-#### Component Layer
-- **`src/components/ui/`**: shadcn/ui components (17 components, DO NOT MODIFY directly)
-- **`src/components/bom/`**: BOM module components
-  - `bom-table.tsx` - TanStack Table with inline editing
-  - `location-tabs.tsx` - Tab navigation for locations
-  - `project-manager-dialog.tsx` - Create/edit projects
-  - `import-dialog.tsx`, `export-dialog.tsx` - Data I/O
-  - `part-search-dialog.tsx` - Search from parts catalog
+## Technical Patterns
 
-### State Management (`src/stores/`)
+### State Management Pattern
+- **Global state**: Domain-scoped Zustand stores (e.g., `bom-store`, `load-calc-project-store`).
+- **Async actions**: Store methods handle loading/error states and optimistic updates.
 
-**BOM Store** (`bom-store.ts`) - Zustand store with:
-- **State**: projects, currentProject, locations, currentLocationId, items, loading, error, searchTerm, selectedItemIds
-- **Project Actions**: loadProjects, loadProject, createProject, updateProject, deleteProject
-- **Location Actions**: loadLocations, createLocation, updateLocation, deleteLocation
-- **Item Actions**: loadItems, createItem, updateItem, deleteItem, bulkDeleteItems, duplicateItem, bulkImportItems
-- **UI Actions**: setSearchTerm, setSelectedItemIds, setError
-- **Pattern**: Actions async, call database, update state, handle errors
+### Database Access Pattern
+- **Centralized Client**: All queries reside in `src/lib/db/client.ts`.
+- **Environment Aware**: Application detects Tauri environment and uses the SQL plugin for SQLite access.
+- **Migration Strategy**: SQLite migrations are versioned in `src-tauri/migrations/` and run automatically on app startup.
 
-### Database Layer (`src/lib/db/client.ts`)
+### Component Pattern
+- Functional components with React 19.
+- shadcn/ui for consistent UI primitives.
+- TanStack Table for complex data grids.
 
-**Connection Management**:
-- Singleton pattern: `getDb()` returns cached connection
-- Database name: `sqlite:ats-chd-tools.db`
+## Critical Architecture Pitfalls & Technical Debt
 
-**Core Functions**:
-- `query<T>()` - SELECT queries
-- `execute()` - INSERT/UPDATE/DELETE (returns rowsAffected, lastInsertId)
-- `transaction()` - Multi-query transactions with rollback
+### 1. Database Transaction Reliability
+- **Issue**: `@tauri-apps/plugin-sql` uses a connection pool; separate `db.execute()` calls may run on different connections. Manual `BEGIN/COMMIT` via JS is unreliable.
+- **Guideline**: Prefer single-statement atomic writes (e.g., multi-row INSERT batching) or implement complex transactions via Rust commands using `sqlx::Transaction`.
 
-**Domain Objects** (exported as namespaced functions):
-- `manufacturers` - getAll, getById, create, update, delete
-- `categories` - getAll, getById, getByParent, create, update, delete
-- `parts` - getAll, getById, search (FTS), create, update, delete
-- `settings` - get, set, delete, getAll (key-value store)
-- `bomProjects` - getAll, getById, create, update, delete
-- `bomLocations` - getByProject, getById, create, update, delete
-- `bomItems` - getByProject, getById, create, update, delete, bulkCreate, bulkDelete, duplicate
-- `bomExports` - getByProject, create, delete, deleteByProject
+### 2. Centralized SQL Access
+- **Status**: Ongoing effort to move all ad-hoc SQL from components (e.g., `part-search-dialog.tsx`) into the centralized `src/lib/db/client.ts`.
+- **Goal**: Ensure all queries are audited, optimized, and FTS-backed.
 
-**Pattern**: All queries use parameterized bind values (never string interpolation)
+### 3. Environment Parity (Browser vs. Tauri)
+- **Issue**: The Mock DB in browser mode does not execute real SQL. Components using raw SQL will return empty results in the browser.
+- **Guideline**: Gate browser mode as "UI-only demo" and prioritize Tauri-mode for functional testing.
 
-### Data Flow
+### 4. Performance: High-Frequency Writes
+- **Issue**: Inline edits in `bom-table.tsx` trigger DB writes on every keystroke.
+- **Optimization**: Implement debouncing (250-500ms) or "commit-on-blur" patterns for table inputs.
 
-#### BOM Module Data Flow
+### 5. Deployment Safety
+- **DevTools**: Automatically opened in debug builds (`#[cfg(debug_assertions)]`). Ensure production builds are used for distribution.
+- **Vite HMR**: Currently configured with a hard-coded host (`ui.tybrad.org`). Should be moved to environment variables for multi-dev support.
 
-**Loading a Project**:
-1. User navigates to `/bom/:projectId`
-2. `BomProjectPage` calls `useBOMStore().loadProject(id)`
-3. Store calls `bomProjects.getById()` → updates `currentProject`
-4. Store auto-calls `loadLocations()` → loads locations
-5. Store auto-selects first location → calls `loadItems()`
-6. UI renders with project/locations/items
-
-**Editing an Item**:
-1. User edits inline in `BomTable` (TanStack Table)
-2. onChange → `updateItem(id, updates)` (optimistic update)
-3. Store updates local state immediately
-4. Store calls `bomItems.update()` → SQLite
-5. On error: revert by reloading items
-
-**Importing Items**:
-1. User clicks Import → `ImportDialog` opens
-2. User selects CSV/Excel file (via Tauri dialog)
-3. Parser reads file → preview with validation
-4. User confirms → `bulkImportItems()` called
-5. Store calls `bomItems.bulkCreate()` in transaction
-6. Items reload, UI updates
-
-### Backend Architecture (`src-tauri/`)
-
-**Rust Layer** (minimal - mostly plugin orchestration):
-- `main.rs` - Calls `app_lib::run()`
-- `lib.rs` - Tauri builder with plugins:
-  - SQL plugin with migrations
-  - Dialog plugin (file pickers)
-  - FS plugin (file read/write)
-  - Log plugin (dev only)
-
-**Migration System**:
-- Migrations defined in `lib.rs`
-- SQL files in `migrations/` embedded at compile time
-- Automatic migration on app start
-- Version tracking in SQLite
-
-**No Custom Commands**: All data access via SQL plugin from frontend
-
-## Database Schema
-
-### Core Tables (001_initial.sql)
-
-**`manufacturers`** - Company/brand information
-- id, name (UNIQUE), code, created_at
-
-**`categories`** - Hierarchical part categories
-- id, name (UNIQUE), parent_id (self-reference), created_at
-
-**`parts`** - Master parts catalog
-- id, part_number, manufacturer_id, description, secondary_description, category_id, unit, created_at, updated_at
-- UNIQUE(part_number, manufacturer_id)
-- Full-text search via `parts_fts` (FTS5 virtual table with triggers)
-
-**`part_pricing`** - Pricing info (for future Quoting module)
-- id, part_id, supplier, unit_cost, currency, lead_time_days, last_updated
-
-**`part_electrical`** - Electrical specs (for future Heat/Load module)
-- id, part_id, voltage, amperage, wattage, phase, heat_dissipation_btu
-
-**`settings`** - App configuration (key-value store)
-- key (PRIMARY KEY), value, updated_at
-
-### BOM Module Tables (002_bom_tables.sql)
-
-**`bom_projects`** - BOM projects
-- id, project_number (UNIQUE), package_name, name, description, version, metadata (JSON), created_at, updated_at
-
-**`bom_locations`** - Kitting locations within projects
-- id, project_id, name, export_name, sort_order, created_at, updated_at
-- UNIQUE(project_id, name)
-
-**`bom_items`** - Line items in locations
-- id, project_id, location_id, part_id (nullable - can link to parts catalog)
-- part_number, description, secondary_description, quantity, unit
-- unit_price, manufacturer, supplier, category, reference_designator
-- is_spare (0/1), metadata (JSON), sort_order
-- created_at, updated_at
-
-**`bom_exports`** - Export history (metadata only, no content blob)
-- id, project_id, location_id, filename, format (EPLAN/XML/JSON/CSV/EXCEL), version, exported_at
-
-**Indexes**: Comprehensive indexes on foreign keys and sort fields for performance
-
-**External Integrations**
-
-**None** - This is a fully offline desktop application with no external APIs or services.
-
-**File System Strategy (Hybrid)**:
-- **Production (Windows)**: Uses Tauri FS/Dialog plugins for native OS integration.
-- **Development (Browser)**: Uses HTML5 File API and Mock DB adapter for rapid UI iteration.
-- **Detection**: Runtime check via `window.__TAURI_INTERNALS__`.
-
-**File System**:
-- Uses Tauri FS plugin for file read/write
-- Uses Tauri Dialog plugin for native file pickers
-- Imports: CSV, Excel
-- Exports: CSV, Excel, XML, EPLAN (.zw1), JSON
-
-## Configuration
-
-### Application Config (`src-tauri/tauri.conf.json`)
-- Product name: "ATS CHD Tools"
-- Identifier: "com.ats.chd-tools"
-- Window: 1280x800, min 900x600
-- Bundle targets: `msi`, `nsis` (Windows installers)
-
-### Build Config
-- **Development**: `npm run tauri:dev` - Vite dev server on port 1420 + Tauri
-- **Production**: `npm run tauri:build` - Vite build → dist/ → Tauri bundle
-
-### TypeScript Config
-- Strict mode enabled
-- Path alias: `@/` → `./src/`
-- Target: ES2022
-- JSX: react-jsx
-
-### ESLint Config
-- TypeScript ESLint (recommended)
-- React Hooks plugin
-- React Refresh plugin
-- Ignores: `dist/`
-
-### Tailwind Config (TailwindCSS 4, Vite plugin)
-- Base color: neutral
-- CSS variables enabled
-- shadcn/ui style: "new-york"
-
-## Modules
-
-### Current Modules
-
-**1. BOM Translation** (Active - primary module)
-- Convert BOMs between formats: CSV, Excel, XML, EPLAN (.zw1)
-- Project-based organization (project → locations → items)
-- Inline editing with TanStack Table
-- Import/export with format translation
-- Link to parts catalog or manual entry
-
-**2. Parts Library** (Active - shared across modules)
-- Master parts catalog
-- Full-text search (SQLite FTS5)
-- Manufacturer and category organization
-- Used by BOM module (optional linkage)
-
-### Future Modules
-
-3. **QR Label Generator** - Generate QR code labels for parts
-4. **Quoting Workbook** - Cost estimation and quotes
-5. **Heat/Load Calculator** - Electrical heat/load calculations
 
 ## Build & Deploy
 

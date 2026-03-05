@@ -90,9 +90,10 @@ Plans:
 
 | Phase | Name | Status |
 |------:|------|--------|
-| 1 | Project/Package Scoping + Entry UX | Complete (8/8 plans complete) |
-| LC | Load Calculator (Parallel) | In Progress (Sprints 0-3a Complete) |
-| 2 | BOM Translation Release Rails | Planned |
-| 3 | Backup / Restore / Merge | Planned |
-| 4 | Settings + UNC Updater | Planned |
+| 1 | Project/Package Scoping + Entry UX | Complete |
+| 2 | BOM Translation Release Rails | Complete |
+| LC | Load Calculator (Parallel) | v1 Complete |
+| 3 | Data Safety: Backup / Restore / Merge | Planned |
+| 4 | Settings + Operability | Active |
+| 5 | Quoting Module | Active |
 
