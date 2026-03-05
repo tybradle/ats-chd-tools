@@ -128,7 +128,7 @@ export async function matchRow(
   
   let matchedVoltages: string[] = [];
   if (match.partId) {
-    const specs = await partsElectrical.getVoltageTypesForPart(match.partId);
+    const specs = await partsElectrical.getVoltageTypesForPart(match.partId) as unknown as { voltage_type: string }[];
     matchedVoltages = specs.map(s => s.voltage_type);
   }
 

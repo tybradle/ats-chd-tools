@@ -1,11 +1,10 @@
 import { Outlet, NavLink } from "react-router-dom";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Home,
   FileSpreadsheet,
   Package,
   Settings,
-  Cpu,
   RefreshCw,
   CheckCircle,
   Info,
@@ -18,20 +17,26 @@ import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { GlobalProjectManager } from "@/components/shared/global-project-manager";
+import { NetworkUpdater } from "./network-updater";
 import { useAppStore } from "@/stores/app-store";
+import { getVersion } from "@tauri-apps/api/app";
 
 const navItems = [
   { to: "/", icon: Home, label: "Home" },
   { to: "/bom", icon: FileSpreadsheet, label: "BOM Translation" },
   { to: "/parts", icon: Package, label: "Parts Library" },
   { to: "/load-calc", icon: Calculator, label: "Load Calculator" },
-  { to: "/glenair", icon: Cpu, label: "Glenair Builder" },
+  // { to: "/glenair", icon: Cpu, label: "Glenair Builder" },
 ];
-
 
 export function RootLayout() {
   const [collapsed, setCollapsed] = useState(false);
+  const [version, setVersion] = useState("0.0.0");
   const setProjectManagerOpen = useAppStore((state) => state.setProjectManagerOpen);
+
+  useEffect(() => {
+    getVersion().then(setVersion).catch(() => setVersion("0.0.0"));
+  }, []);
 
   return (
     <div className="flex flex-col h-screen bg-background">
@@ -75,7 +80,6 @@ export function RootLayout() {
               <Separator className="mb-4" />
 
               {navItems.map((item) => (
-
                 <NavLink
                   key={item.to}
                   to={item.to}
@@ -140,7 +144,7 @@ export function RootLayout() {
           </div>
         </div>
         <div className="flex items-center gap-4">
-          <span>v0.1.0</span>
+          <span>v{version}</span>
           <Separator orientation="vertical" className="h-3" />
           <button className="flex items-center gap-1 text-muted-foreground hover:text-foreground">
             <Info className="h-3.5 w-3.5" />
@@ -149,7 +153,7 @@ export function RootLayout() {
       </footer>
 
       <GlobalProjectManager />
+      <NetworkUpdater />
     </div>
   );
 }
-

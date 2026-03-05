@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { PreviewLineItem } from '@/stores/load-calc-import-store';
+import type { PreviewLineItem } from '@/stores/load-calc-import-store';
 import { 
   Table, 
   TableBody, 

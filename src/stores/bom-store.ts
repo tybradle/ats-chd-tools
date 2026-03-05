@@ -25,6 +25,8 @@ interface BOMStore {
 
   // UI State
   searchTerm: string;
+  selectedManufacturers: string[];
+  selectedCategories: string[];
   selectedItemIds: number[];
 
   // Job Project Actions
@@ -65,6 +67,8 @@ interface BOMStore {
 
   // UI Actions
   setSearchTerm: (term: string) => void;
+  setSelectedManufacturers: (mfrs: string[]) => void;
+  setSelectedCategories: (cats: string[]) => void;
   setSelectedItemIds: (ids: number[]) => void;
   setError: (error: string | null) => void;
 
@@ -86,6 +90,8 @@ export const useBOMStore = create<BOMStore>((set, get) => ({
   error: null,
   pendingWrites: 0,
   searchTerm: '',
+  selectedManufacturers: [],
+  selectedCategories: [],
   selectedItemIds: [],
 
   // Flush pending writes (used before scope switch)
@@ -333,6 +339,8 @@ export const useBOMStore = create<BOMStore>((set, get) => ({
         currentLocationId: null,
         selectedItemIds: [],
         searchTerm: '',
+        selectedManufacturers: [],
+        selectedCategories: [],
         error: null, // Clear any previous error
       });
 
@@ -355,6 +363,10 @@ export const useBOMStore = create<BOMStore>((set, get) => ({
       locations: [],
       items: [],
       currentLocationId: null,
+      searchTerm: '',
+      selectedManufacturers: [],
+      selectedCategories: [],
+      selectedItemIds: [],
     });
   },
 
@@ -637,6 +649,14 @@ export const useBOMStore = create<BOMStore>((set, get) => ({
   // UI Actions
   setSearchTerm: (term) => {
     set({ searchTerm: term });
+  },
+
+  setSelectedManufacturers: (mfrs) => {
+    set({ selectedManufacturers: mfrs });
+  },
+
+  setSelectedCategories: (cats) => {
+    set({ selectedCategories: cats });
   },
 
   setSelectedItemIds: (ids) => {

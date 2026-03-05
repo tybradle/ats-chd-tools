@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -18,21 +18,40 @@ export function BomPage() {
     loadJobProjects,
     loadAllPackages,
     loadLastScope,
+    setScope,
   } = useBOMStore();
   const setProjectManagerOpen = useAppStore((state) => state.setProjectManagerOpen);
+  const [initialLoading, setInitialLoading] = useState(true);
 
   useEffect(() => {
-    // Load job projects and packages on mount
-    loadJobProjects();
-    loadAllPackages();
+    const init = async () => {
+      try {
+        // Load job projects and packages on mount
+        await Promise.all([loadJobProjects(), loadAllPackages()]);
 
-    // Check if there's a last used scope
-    loadLastScope();
-  }, [loadJobProjects, loadAllPackages, loadLastScope]);
+        // Check if there's a last used scope
+        const lastPackageId = await loadLastScope();
+        if (lastPackageId && !currentScope) {
+          await setScope(lastPackageId);
+        }
+      } finally {
+        setInitialLoading(false);
+      }
+    };
+    init();
+  }, [loadJobProjects, loadAllPackages, loadLastScope, setScope, currentScope]);
 
   const handleChangeScope = () => {
     setProjectManagerOpen(true);
   };
+
+  if (initialLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <p className="text-muted-foreground animate-pulse">Initializing workspace...</p>
+      </div>
+    );
+  }
 
   if (error || !currentScope) {
     return (

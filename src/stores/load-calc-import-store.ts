@@ -246,7 +246,6 @@ export const useLoadCalcImportStore = create<LoadCalcImportState>((set, get) => 
       // Get the mapped column names
       const partNumberField = mappings['part_number'];
       const manufacturerField = mappings['manufacturer']; // Optional field
-      const locationField = mappings['mounting_location']; // Added location field
       
       if (!partNumberField) {
         throw new Error('Part number column must be mapped to run matching');

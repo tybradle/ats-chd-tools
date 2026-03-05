@@ -1,8 +1,7 @@
 import { useMemo } from 'react';
 import { useLoadCalcProjectStore } from '@/stores/load-calc-project-store';
-import { Card, CardContent } from '@/components/ui/card';
+import { Box } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { Zap, Thermometer, Box } from 'lucide-react';
 
 export function EnclosureSummary() {
   const { currentLocation, voltageTables } = useLoadCalcProjectStore();
@@ -10,12 +9,6 @@ export function EnclosureSummary() {
   const summary = useMemo(() => {
     if (!currentLocation) return null;
 
-    // In a real implementation, we would want results from the DB or calculated in the store
-    // for ALL tables in this location. For now, we'll sum what's in the store if it's available.
-    // NOTE: This will only show totals for tables that have been "Calculated" in the current session
-    // unless we fetch results for all tables in the location.
-    
-    // Future improvement: Store should manage project-wide results aggregation.
     return {
       name: currentLocation.name,
       tableCount: voltageTables.length,
@@ -39,11 +32,6 @@ export function EnclosureSummary() {
           <span className="text-sm font-mono">{summary.tableCount}</span>
         </div>
 
-        {/* 
-          Placeholder for Aggregated Totals. 
-          To do this correctly, we need a query that sums load_calc_results 
-          for all voltage_tables where location_id = currentLocation.id
-        */}
         <div className="flex flex-col opacity-50 italic">
           <span className="text-[10px] uppercase text-muted-foreground font-bold leading-tight">Total Load</span>
           <span className="text-xs text-muted-foreground truncate">Select table to view</span>

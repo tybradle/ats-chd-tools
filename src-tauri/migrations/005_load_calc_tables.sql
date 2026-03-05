@@ -1,7 +1,6 @@
 -- Migration 005: Load Calculator tables and part_electrical rebuild
 -- Rebuild part_electrical to support voltage_type and composite uniqueness
 PRAGMA foreign_keys = OFF;
-BEGIN TRANSACTION;
 
 -- Rename existing table
 ALTER TABLE part_electrical RENAME TO part_electrical_old;
@@ -162,5 +161,4 @@ CREATE INDEX IF NOT EXISTS idx_load_calc_voltage_tables_voltage_type ON load_cal
 CREATE INDEX IF NOT EXISTS idx_load_calc_line_items_voltage_table_id ON load_calc_line_items(voltage_table_id);
 CREATE INDEX IF NOT EXISTS idx_load_calc_line_items_part_id ON load_calc_line_items(part_id);
 
-COMMIT;
 PRAGMA foreign_keys = ON;

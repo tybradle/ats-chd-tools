@@ -14,9 +14,9 @@ import { save } from '@tauri-apps/plugin-dialog';
 import { writeFile } from '@tauri-apps/plugin-fs';
 import { generateEplanXML, generateCSV, generateJSON, generateZW1Header } from '@/lib/export-utils';
 import { useBOMStore } from '@/stores/bom-store';
+import { bomExports, isTauri } from '@/lib/db/client';
 import { toast } from 'sonner';
 import { FileDown, FileText, FileCode, FileJson } from 'lucide-react';
-import { isTauri } from '@/lib/db/client';
 
 interface ExportDialogProps {
   open: boolean;
@@ -67,9 +67,21 @@ export function ExportDialog({ open, onOpenChange }: ExportDialogProps) {
           break;
       }
 
-      const defaultFilename = `${currentScope.project_number}_${currentScope.package_name}_BOM.${ext}`;
+      const defaultFilename = `${currentScope.project_number}_${currentScope.package_name}.${ext}`;
 
-      // Browser Download Fallback
+      // 1. Record export history (Always, regardless of environment)
+      try {
+        await bomExports.create(
+          currentScope.id, 
+          defaultFilename, 
+          format, 
+          currentScope.version
+        );
+      } catch (dbError) {
+        console.warn('Failed to record export history:', dbError);
+      }
+
+      // 2. Environment-Specific Output logic
       if (!isTauri) {
         const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
         const url = URL.createObjectURL(blob);

@@ -1,4 +1,4 @@
-import type { BOMItem, BOMLocation, BOMProject, BOMProjectWithCounts } from '@/types/bom';
+import type { BOMItem, BOMLocation, BOMPackage, BOMPackageWithCounts } from '@/types/bom';
 
 /**
  * Escape XML special characters
@@ -17,13 +17,16 @@ function escapeXml(unsafe: string | null | undefined): string {
  * Generate Eplan P8-compatible XML export
  */
 export function generateEplanXML(
-  project: BOMProject | BOMProjectWithCounts,
+  project: BOMPackage | BOMPackageWithCounts,
   locations: BOMLocation[],
   items: BOMItem[]
 ): string {
-  let xml = `<?xml version="1.0" encoding="UTF-8"?>
-<EplanBomExport>
-  <Project Number="${escapeXml(project.project_number)}" Name="${escapeXml(project.package_name)}" Version="${escapeXml(project.version)}">
+  // Use project_number if available (BOMPackageWithCounts), fallback to generic mapping if needed
+  const projectNumber = 'project_number' in project ? (project as any).project_number : 'UNKNOWN';
+  
+  let xml = `<?xml version="1.0" encoding="utf-8"?>
+<Project Name="${escapeXml(projectNumber)}">
+  <Package Name="${escapeXml(project.package_name)}">
 `;
 
   locations.forEach(loc => {
@@ -33,26 +36,24 @@ export function generateEplanXML(
     xml += `    <KittingLocation Name="${escapeXml(loc.export_name || loc.name)}">\n`;
     
     locItems.forEach(item => {
+      const price = item.unit_price != null ? String(item.unit_price) : '0.00';
       xml += `      <Part>
-        <PartNumber>${escapeXml(item.part_number)}</PartNumber>
-        <Description>${escapeXml(item.description)}</Description>
-        <SecondaryDescription>${escapeXml(item.secondary_description)}</SecondaryDescription>
-        <Quantity>${item.quantity}</Quantity>
-        <Unit>${escapeXml(item.unit)}</Unit>
-        <UnitPrice>${item.unit_price ?? ''}</UnitPrice>
-        <Manufacturer>${escapeXml(item.manufacturer)}</Manufacturer>
-        <Supplier>${escapeXml(item.supplier)}</Supplier>
-        <Category>${escapeXml(item.category)}</Category>
-        <RefDes>${escapeXml(item.reference_designator)}</RefDes>
-        <IsSpare>${item.is_spare ? 'true' : 'false'}</IsSpare>
+        <P_ARTICLE_MANUFACTURER>${escapeXml(item.manufacturer)}</P_ARTICLE_MANUFACTURER>
+        <P_ARTICLE_DESCR1>${escapeXml(item.description)}</P_ARTICLE_DESCR1>
+        <P_ARTICLE_DESCR2>${escapeXml(item.secondary_description)}</P_ARTICLE_DESCR2>
+        <P_ARTICLE_ORDERNR>${escapeXml(item.part_number)}</P_ARTICLE_ORDERNR>
+        <P_ARTICLE_DEVTAG>${escapeXml(item.reference_designator)}</P_ARTICLE_DEVTAG>
+        <P_ARTICLE_QUANTITY_IN_PROJECT_UNIT>${String(item.quantity)}</P_ARTICLE_QUANTITY_IN_PROJECT_UNIT>
+        <P_ARTICLE_SALESPRICE_1>${price}</P_ARTICLE_SALESPRICE_1>
+        <P_ARTICLE_SPARE>${item.is_spare ? '1' : '0'}</P_ARTICLE_SPARE>
       </Part>\n`;
     });
 
     xml += `    </KittingLocation>\n`;
   });
 
-  xml += `  </Project>
-</EplanBomExport>`;
+  xml += `  </Package>
+</Project>`;
 
   return xml;
 }
@@ -106,15 +107,17 @@ export function generateCSV(items: BOMItem[]): string {
  * Generate JSON export with full project structure
  */
 export function generateJSON(
-  project: BOMProject | BOMProjectWithCounts,
+  project: BOMPackage | BOMPackageWithCounts,
   locations: BOMLocation[],
   items: BOMItem[]
 ): string {
+  const projectNumber = 'project_number' in project ? (project as any).project_number : 'UNKNOWN';
+
   const exportData = {
     exportVersion: '1.0',
     exportDate: new Date().toISOString(),
     project: {
-      projectNumber: project.project_number,
+      projectNumber: projectNumber,
       packageName: project.package_name,
       name: project.name,
       description: project.description,

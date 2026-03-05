@@ -434,7 +434,7 @@ async function saveFileBytes(
       pdf: 'application/pdf',
       png: 'image/png',
     };
-    const blob = new Blob([bytes], { type: mimeMap[ext] || 'application/octet-stream' });
+    const blob = new Blob([bytes as any], { type: mimeMap[ext] || 'application/octet-stream' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;

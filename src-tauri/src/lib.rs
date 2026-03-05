@@ -5,6 +5,8 @@ use tauri_plugin_sql::{Migration, MigrationKind};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Force rebuild to pick up migration fixes
+    // Force rebuild 2: transaction fix
     // Define database migrations
     let migrations = vec![
         Migration {
@@ -76,7 +78,9 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::db_maintenance::backup_database,
-            commands::db_maintenance::restore_database
+            commands::db_maintenance::restore_database,
+            commands::updater::check_network_update,
+            commands::updater::install_network_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

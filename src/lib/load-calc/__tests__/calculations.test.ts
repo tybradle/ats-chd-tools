@@ -2,7 +2,6 @@ import { describe, it, expect, vi } from 'vitest';
 import { 
   calculateHeat, 
   calculateTotalWatts, 
-  calculateTotalAmperes, 
   calculatePhaseLoading,
   calculateBalance,
   isThreePhase,
@@ -22,9 +21,8 @@ import { partsElectrical } from '@/lib/db/client';
 describe('Load Calculator Logic', () => {
 
   const mockItem: LoadCalcLineItem = {
-    id: '1',
-    project_id: 'p1',
-    voltage_table_id: 'v1',
+    id: 1,
+    voltage_table_id: 201,
     qty: 2,
     utilization_pct: 0.5, // 50% util
     part_id: null,
@@ -33,7 +31,11 @@ describe('Load Calculator Logic', () => {
     heat_dissipation_override: 10,
     phase_assignment: 'L1',
     created_at: '',
-    updated_at: ''
+    updated_at: '',
+    manual_part_number: null,
+    description: null,
+    power_group: null,
+    sort_order: 0
   };
 
   describe('isThreePhase', () => {
@@ -52,10 +54,10 @@ describe('Load Calculator Logic', () => {
     });
 
     it('falls back to part specs if no overrides', async () => {
-      const itemWithPart = { ...mockItem, wattage_override: null, amperage_override: null, heat_dissipation_override: null, part_id: 'part-1' };
+      const itemWithPart = { ...mockItem, wattage_override: null, amperage_override: null, heat_dissipation_override: null, part_id: 999 };
       vi.mocked(partsElectrical.getByPartAndVoltageType).mockResolvedValueOnce({
-        id: 'spec1',
-        part_id: 'part-1',
+        id: 501,
+        part_id: 999,
         voltage_type: '120V',
         wattage: 50,
         amperage: 1,
@@ -64,7 +66,7 @@ describe('Load Calculator Logic', () => {
         updated_at: ''
       } as any);
 
-      const resolved = await resolveLineItem(itemWithPart, '120V');
+      const resolved = await resolveLineItem(itemWithPart as any, '120V');
       expect(resolved.wattage).toBe(50);
       expect(resolved.amperage).toBe(1);
       expect(resolved.heatBtu).toBe(5);

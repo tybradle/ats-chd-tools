@@ -9,8 +9,8 @@ function getDbPath() {
   const platform = os.platform();
   
   if (platform === 'win32') {
-    // Windows: %LOCALAPPDATA%/{identifier}/{db}
-    return path.join(process.env.LOCALAPPDATA || '', IDENTIFIER, DB_NAME);
+    // Windows: %APPDATA%/{identifier}/{db}
+    return path.join(process.env.APPDATA || '', IDENTIFIER, DB_NAME);
   } else if (platform === 'darwin') {
     // macOS: ~/Library/Application Support/{identifier}/{db}
     return path.join(os.homedir(), 'Library', 'Application Support', IDENTIFIER, DB_NAME);
