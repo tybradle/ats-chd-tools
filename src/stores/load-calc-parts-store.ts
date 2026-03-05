@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { parts } from '@/lib/db/client';
+import { parts, query } from '@/lib/db/client';
 import type { PartWithManufacturer } from '@/types/parts';
 import type { VoltageType } from '@/types/load-calc';
 import { toast } from 'sonner';
@@ -90,7 +90,6 @@ export const useLoadCalcPartsStore = create<LoadCalcPartsState>((set, get) => ({
       // The client doesn't have an 'getAllForPart' but it has 'getVoltageTypesForPart' 
       // and 'getByPartAndVoltageType'. We should probably add a helper or use query directly.
       const queryStr = 'SELECT * FROM part_electrical WHERE part_id = ? ORDER BY voltage_type';
-      const { query } = await import('@/lib/db/client');
       return await query<PartElectricalVariant>(queryStr, [partId]);
     } catch (error) {
       console.error('Failed to fetch electrical variants:', error);

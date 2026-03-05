@@ -34,4 +34,17 @@ export default defineConfig({
       ignored: ["**/src-tauri/**"],
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vendor-xlsx': ['xlsx'],
+          'vendor-pdf': ['jspdf', 'jspdf-autotable', 'html2canvas'],
+          'vendor-lucide': ['lucide-react'],
+        },
+      },
+    },
+    // Increase limit slightly for the remaining main bundle if needed
+    chunkSizeWarningLimit: 800,
+  },
 })

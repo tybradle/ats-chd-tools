@@ -2,7 +2,9 @@ import { create } from 'zustand';
 import { read, utils } from 'xlsx';
 import { toast } from 'sonner';
 import type { ImportStep, MappingTemplate, MatchResult, ImportMatchingConfig, LoadCalcLineItem } from '@/types/load-calc';
-import { loadCalcLineItems } from '@/lib/db/client';
+import { loadCalcLineItems, loadCalcVoltageTables, bomLocations } from '@/lib/db/client';
+import { useLoadCalcProjectStore } from './load-calc-project-store';
+import { DEFAULT_MATCHING_CONFIG } from '@/types/load-calc';
 
 export interface PreviewLineItem {
   source: 'matched' | 'manual';
@@ -64,8 +66,6 @@ const loadTemplatesFromStorage = (): MappingTemplate[] => {
     return [];
   }
 };
-
-import { DEFAULT_MATCHING_CONFIG } from '@/types/load-calc';
 
 export const useLoadCalcImportStore = create<LoadCalcImportState>((set, get) => ({
   // Initial State
@@ -410,8 +410,7 @@ export const useLoadCalcImportStore = create<LoadCalcImportState>((set, get) => 
       const fallbackTableId = get().selectedVoltageTableId;
       
       let totalImported = 0;
-      const { loadCalcVoltageTables, bomLocations } = await import('@/lib/db/client');
-      const project = (await import('./load-calc-project-store')).useLoadCalcProjectStore.getState().currentProject;
+      const project = useLoadCalcProjectStore.getState().currentProject;
       
       if (!project) throw new Error('No project selected');
 
