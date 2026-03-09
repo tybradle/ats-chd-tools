@@ -23,7 +23,7 @@ import { getVersion } from "@tauri-apps/api/app";
 
 const navItems = [
   { to: "/", icon: Home, label: "Home" },
-  { to: "/bom", icon: FileSpreadsheet, label: "BOM Translation" },
+  { to: "/bom", icon: FileSpreadsheet, label: "BOM Converter" },
   { to: "/parts", icon: Package, label: "Parts Library" },
   { to: "/load-calc", icon: Calculator, label: "Load Calculator" },
   // { to: "/glenair", icon: Cpu, label: "Glenair Builder" },

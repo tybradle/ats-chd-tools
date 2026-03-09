@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -14,9 +14,10 @@ import { save } from '@tauri-apps/plugin-dialog';
 import { writeFile } from '@tauri-apps/plugin-fs';
 import { generateEplanXML, generateCSV, generateJSON, generateZW1Header } from '@/lib/export-utils';
 import { useBOMStore } from '@/stores/bom-store';
-import { bomExports, isTauri } from '@/lib/db/client';
+import { bomExports, bomItems, isTauri } from '@/lib/db/client';
 import { toast } from 'sonner';
-import { FileDown, FileText, FileCode, FileJson } from 'lucide-react';
+import { FileDown, FileText, FileCode, FileJson, Loader2 } from 'lucide-react';
+import type { BOMItemWithLocation } from '@/types/bom';
 
 interface ExportDialogProps {
   open: boolean;
@@ -29,7 +30,30 @@ export function ExportDialog({ open, onOpenChange }: ExportDialogProps) {
   const [format, setFormat] = useState<ExportFormatOption>('XML');
   const [includeZW1, setIncludeZW1] = useState(true);
   const [exporting, setExporting] = useState(false);
-  const { currentScope, locations, items } = useBOMStore();
+  const [loadingItems, setLoadingItems] = useState(false);
+  const [allPackageItems, setAllPackageItems] = useState<BOMItemWithLocation[]>([]);
+  
+  const { currentScope, locations } = useBOMStore();
+
+  // Load all items for the package when the dialog opens
+  useEffect(() => {
+    if (open && currentScope) {
+      const loadAllItems = async () => {
+        setLoadingItems(true);
+        try {
+          // Fetch items for the whole package (no locationId filter)
+          const allItems = await bomItems.getByProject(currentScope.id);
+          setAllPackageItems(allItems);
+        } catch (error) {
+          console.error('Failed to load items for export:', error);
+          toast.error('Failed to load all items for export');
+        } finally {
+          setLoadingItems(false);
+        }
+      };
+      loadAllItems();
+    }
+  }, [open, currentScope]);
 
   const handleExport = async () => {
     if (!currentScope) {
@@ -37,7 +61,7 @@ export function ExportDialog({ open, onOpenChange }: ExportDialogProps) {
       return;
     }
 
-    if (items.length === 0) {
+    if (allPackageItems.length === 0) {
       toast.error('No items to export');
       return;
     }
@@ -51,17 +75,17 @@ export function ExportDialog({ open, onOpenChange }: ExportDialogProps) {
       
       switch (format) {
         case 'XML':
-          content = generateEplanXML(currentScope, locations, items);
+          content = generateEplanXML(currentScope, locations, allPackageItems);
           ext = 'xml';
           filterName = 'Eplan XML';
           break;
         case 'CSV':
-          content = generateCSV(items);
+          content = generateCSV(allPackageItems);
           ext = 'csv';
           filterName = 'CSV Files';
           break;
         case 'JSON':
-          content = generateJSON(currentScope, locations, items);
+          content = generateJSON(currentScope, locations, allPackageItems);
           ext = 'json';
           filterName = 'JSON Files';
           break;
@@ -135,12 +159,6 @@ export function ExportDialog({ open, onOpenChange }: ExportDialogProps) {
     }
   };
 
-  const formatIcons: Record<ExportFormatOption, React.ReactNode> = {
-    XML: <FileCode className="w-4 h-4" />,
-    CSV: <FileText className="w-4 h-4" />,
-    JSON: <FileJson className="w-4 h-4" />,
-  };
-
   const formatDescriptions: Record<ExportFormatOption, string> = {
     XML: 'Eplan P8-compatible XML format with location grouping',
     CSV: 'Comma-separated values for Excel or other spreadsheet apps',
@@ -156,7 +174,14 @@ export function ExportDialog({ open, onOpenChange }: ExportDialogProps) {
             Export BOM
           </DialogTitle>
           <DialogDescription>
-            Export {items.length} items from {currentScope?.project_number || 'package'}
+            {loadingItems ? (
+              <span className="flex items-center gap-2">
+                <Loader2 className="w-3 h-3 animate-spin" />
+                Calculating package contents...
+              </span>
+            ) : (
+              `Export ${allPackageItems.length} items from ${currentScope?.project_number || 'package'}`
+            )}
           </DialogDescription>
         </DialogHeader>
         
@@ -169,10 +194,7 @@ export function ExportDialog({ open, onOpenChange }: ExportDialogProps) {
               onValueChange={(val) => setFormat(val as ExportFormatOption)}
             >
               <SelectTrigger>
-                <div className="flex items-center gap-2">
-                  {formatIcons[format]}
-                  <SelectValue />
-                </div>
+                <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="XML">
@@ -220,18 +242,27 @@ export function ExportDialog({ open, onOpenChange }: ExportDialogProps) {
             <div className="text-muted-foreground space-y-1">
               <div>Package: {currentScope?.project_number} / {currentScope?.package_name}</div>
               <div>Locations: {locations.length}</div>
-              <div>Items: {items.length}</div>
+              <div>Items: {loadingItems ? '...' : allPackageItems.length}</div>
             </div>
           </div>
 
           {/* Export Button */}
           <Button 
             onClick={handleExport} 
-            disabled={exporting || items.length === 0} 
+            disabled={exporting || loadingItems || allPackageItems.length === 0} 
             className="w-full"
           >
-            <FileDown className="w-4 h-4 mr-2" />
-            {exporting ? 'Exporting...' : 'Export to File'}
+            {exporting ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                Exporting...
+              </>
+            ) : (
+              <>
+                <FileDown className="w-4 h-4 mr-2" />
+                Export to File
+              </>
+            )}
           </Button>
         </div>
       </DialogContent>

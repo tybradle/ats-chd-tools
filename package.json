@@ -1,7 +1,7 @@
 {
   "name": "ats-chd-tools",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.1.2",
   "type": "module",
   "scripts": {
     "predev": "node scripts/kill-port.cjs 1420",
@@ -16,7 +16,8 @@
     "tauri:build": "tauri build",
     "db:seed:bom": "node src-tauri/scripts/seed_bom_test_data.cjs",
     "db:seed:load-calc-parts": "node src-tauri/scripts/seed_load_calc_parts.cjs",
-    "db:reset": "node scripts/db-reset.cjs"
+    "db:reset": "node scripts/db-reset.cjs",
+    "version:bump": "node scripts/bump-version.cjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.2.8",

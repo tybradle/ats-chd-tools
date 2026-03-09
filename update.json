@@ -1,5 +1,5 @@
 {
-  "version": "0.1.1",
+  "version": "0.1.2",
   "notes": "Initial test release for sample group. Focus on BOM Translation and Parts Library testing.",
   "msi_filename": "ats-chd-tools_0.1.1_x64_en-US.msi"
 }

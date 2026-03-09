@@ -94,7 +94,7 @@ export function BomPage() {
             Home
           </Button>
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">BOM Translation</h1>
+            <h1 className="text-3xl font-bold tracking-tight">BOM Converter</h1>
             <p className="text-muted-foreground flex items-center gap-2">
               <span>{currentScope.project_number} / {currentScope.package_name}</span>
               <Button

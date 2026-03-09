@@ -1,73 +1,61 @@
-# React + TypeScript + Vite
+# ATS CHD Tools
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Unified desktop platform for the ATS CHD department to replace Excel-based engineering workflows.
 
-Currently, two official plugins are available:
+## 🛠 Tech Stack
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+- **Frontend**: React 19, TypeScript 5.9, TailwindCSS 4, shadcn/ui
+- **Desktop**: Tauri 2.9 (Rust)
+- **Database**: SQLite (via tauri-apps/plugin-sql)
+- **State Management**: Zustand 5
 
-## React Compiler
+## 🚀 Getting Started
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+### Prerequisites
 
-## Expanding the ESLint configuration
+- [Node.js](https://nodejs.org/) (v20+)
+- [Rust](https://www.rust-lang.org/tools/install)
+- [WebView2](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) (Windows only)
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+### Development
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+1.  **Install dependencies**:
+    ```bash
+    npm install
+    ```
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+2.  **Start development environment**:
+    ```bash
+    npm run tauri:dev
+    ```
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+3.  **Seed test data** (optional):
+    ```bash
+    npm run db:seed:bom
+    ```
+
+## 📦 Versioning & Releases
+
+To keep all version metadata in sync across `package.json`, `tauri.conf.json`, and `update.json`, use the built-in versioning tool:
+
+```powershell
+# Syntax: npm run version:bump <x.y.z>
+npm run version:bump 0.1.2
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+This script ensures that the compiled Tauri app, the auto-updater, and the frontend all report the same version number.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## 🏗 Project Structure
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+- `src/`: React frontend (components, stores, pages, lib)
+- `src-tauri/`: Rust backend and Tauri configuration
+- `docs/`: Technical documentation and architecture decisions
+- `conductor/`: Product requirements and track planning
+
+## 🔧 Useful Commands
+
+- `npm run lint`: Run ESLint checks
+- `npm run test`: Run Vitest suite
+- `npm run build`: Build production frontend
+- `npm run tauri:build`: Build production Windows installer
+- `npm run db:reset`: Wipe and re-initialize the local database

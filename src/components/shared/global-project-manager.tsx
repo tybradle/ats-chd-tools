@@ -399,7 +399,8 @@ export function GlobalProjectManager() {
         toast.success(`Downloaded ${defaultFilename} (BOM Only)`);
       }
     } catch (error) {
-      toast.error('Export failed: ' + (error instanceof Error ? error.message : String(error)));
+      console.error('Export failed:', error);
+      toast.error(error instanceof Error ? error.message : 'Export failed');
     } finally {
       setExporting(null);
     }
@@ -601,7 +602,7 @@ export function GlobalProjectManager() {
                         <Label className="text-base font-medium">
                           Packages for {jobProjects.find(jp => jp.id === selectedJobProjectId)?.project_number}
                         </Label>
-                        <p className="text-sm text-muted-foreground">Select a package to start BOM translation</p>
+                        <p className="text-sm text-muted-foreground">Select a package to start BOM conversion</p>
                       </div>
                       <Button size="sm" onClick={() => setIsCreatePackageOpen(true)}>
                         <Plus className="w-4 h-4 mr-2" />

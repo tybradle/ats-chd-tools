@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import * as db from '@/lib/db/client';
 import type { ProjectPackageFile } from '@/types/project-package';
 import { ProjectPackageFileSchema } from '@/types/project-package';
@@ -43,8 +44,8 @@ export async function exportJobProjectToFile(jobProjectId: number): Promise<Proj
     p.locations.map((l) => ({
       package_name: p.package.package_name,
       name: l.name,
-      export_name: l.export_name,
-      sort_order: l.sort_order,
+      export_name: l.export_name ?? null,
+      sort_order: l.sort_order ?? 0,
     }))
   );
 
@@ -54,17 +55,17 @@ export async function exportJobProjectToFile(jobProjectId: number): Promise<Proj
       location_name: i.location_name || 'Unknown',
       part_number: i.part_number,
       description: i.description,
-      secondary_description: i.secondary_description,
+      secondary_description: i.secondary_description ?? null,
       quantity: i.quantity,
       unit: i.unit,
-      unit_price: i.unit_price,
-      manufacturer: i.manufacturer,
-      supplier: i.supplier,
-      category: i.category,
-      reference_designator: i.reference_designator,
+      unit_price: i.unit_price ?? null,
+      manufacturer: i.manufacturer ?? null,
+      supplier: i.supplier ?? null,
+      category: i.category ?? null,
+      reference_designator: i.reference_designator ?? null,
       is_spare: i.is_spare === 1,
-      metadata: i.metadata,
-      sort_order: i.sort_order,
+      metadata: i.metadata ?? null,
+      sort_order: i.sort_order ?? 0,
     }))
   );
 
@@ -84,9 +85,16 @@ export async function exportJobProjectToFile(jobProjectId: number): Promise<Proj
   };
 
   // Validate against schema
-  const validated = ProjectPackageFileSchema.parse(projectPackageFile);
-
-  return validated;
+  try {
+    const validated = ProjectPackageFileSchema.parse(projectPackageFile);
+    return validated;
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      console.error('Project export validation failed:', error.issues);
+      throw new Error(`Export validation failed: ${error.issues.map(e => `${e.path.join('.')}: ${e.message}`).join(', ')}`);
+    }
+    throw error;
+  }
 }
 
 /**

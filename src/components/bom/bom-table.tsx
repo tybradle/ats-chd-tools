@@ -430,7 +430,7 @@ export function BomTable() {
                 Delete ({selectedItemIds.length})
               </Button>
             )}
-            <Button size="sm" variant="outline" onClick={() => setIsExportOpen(true)}>
+            <Button size="sm" onClick={() => setIsExportOpen(true)}>
               <FileDown className="w-4 h-4 mr-2" />
               Export
             </Button>

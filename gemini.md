@@ -1,5 +1,9 @@
 # Gemini Workspace Context
 
+## 🚨 MANDATORY STARTUP WORKFLOW 🚨
+**EVERY session, task, or coding sprint MUST start by querying the Megamemory Knowledge Graph.**
+Before beginning any research, planning, or codebase modifications, you must run `mcp_megamemory_list_roots` or `mcp_megamemory_understand` to retrieve the current architecture, modules, and paradigms to firmly ground yourself in the project.
+
 ## Project Overview
 **Name**: ATS CHD Tools
 **Description**: Unified desktop platform to replace Excel workflows for the ATS CHD department. The application is a single-user, offline Windows desktop app built with Tauri.
@@ -25,17 +29,17 @@
 - `src/lib/db/client.ts`: Centralized database query logic.
 
 ## Key Modules
-1. **BOM Translation**: Import, manage, and export Bill of Materials (Completed).
-2. **Parts Library**: Library for managing and searching parts (Completed).
-3. **Glenair Builder**: Configurator for Glenair Series 80 connectors (Completed).
-4. **EPLAN Export**: BOM export in EPLAN XML format (Active).
-5. **Heat/Load Calculation**: Thermal and load calculation workflows (Active).
-6. **Quoting**: Pricing, cost estimation, and quote generation (Active).
+1. **BOM Converter**: Import, manage, and export Bill of Materials (Complete). Supports Excel, EPLAN XML, and JSON.
+2. **Parts Library**: Library for managing and searching parts (Complete).
+3. **Glenair Builder**: Configurator for Glenair Series 80 connectors (Complete).
+4. **Heat/Load Calculation**: Thermal and load calculation workflows (Active).
+5. **Quoting**: Pricing, cost estimation, and quote generation (Active).
 
 ## Development Commands
 - `npm run dev`: Start frontend dev server.
 - `npm run tauri:dev`: Start Tauri dev environment.
 - `npm run tauri:build`: Build for production.
+- `npm run version:bump`: Synchronize versions across app metadata (Usage: `npm run version:bump 0.1.2`).
 - `npm run db:reset`: Reset database.
 - `npm run db:seed:bom`: Seed BOM test data.
 

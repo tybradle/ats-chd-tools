@@ -14,6 +14,17 @@ function escapeXml(unsafe: string | null | undefined): string {
 }
 
 /**
+ * Render an XML tag with a value, or as a self-closing tag if the value is empty
+ */
+function renderTag(tagName: string, value: string | number | null | undefined, indent: string): string {
+  if (value === null || value === undefined || value === '') {
+    return `${indent}<${tagName} />`;
+  }
+  const escaped = escapeXml(String(value));
+  return `${indent}<${tagName}>${escaped}</${tagName}>`;
+}
+
+/**
  * Generate Eplan P8-compatible XML export
  */
 export function generateEplanXML(
@@ -23,9 +34,10 @@ export function generateEplanXML(
 ): string {
   // Use project_number if available (BOMPackageWithCounts), fallback to generic mapping if needed
   const projectNumber = 'project_number' in project ? (project as any).project_number : 'UNKNOWN';
+  const fullProjectName = `${projectNumber}_${project.package_name}`;
   
   let xml = `<?xml version="1.0" encoding="utf-8"?>
-<Project Name="${escapeXml(projectNumber)}">
+<Project Name="${escapeXml(fullProjectName)}">
   <Package Name="${escapeXml(project.package_name)}">
 `;
 
@@ -33,20 +45,21 @@ export function generateEplanXML(
     const locItems = items.filter(i => i.location_id === loc.id);
     if (locItems.length === 0) return;
 
-    xml += `    <KittingLocation Name="${escapeXml(loc.export_name || loc.name)}">\n`;
+    const locationName = loc.export_name || loc.name;
+    const kittingLocationName = `${project.package_name}+${locationName}`;
+    xml += `    <KittingLocation Name="${escapeXml(kittingLocationName)}">\n`;
     
     locItems.forEach(item => {
-      const price = item.unit_price != null ? String(item.unit_price) : '0.00';
-      xml += `      <Part>
-        <P_ARTICLE_MANUFACTURER>${escapeXml(item.manufacturer)}</P_ARTICLE_MANUFACTURER>
-        <P_ARTICLE_DESCR1>${escapeXml(item.description)}</P_ARTICLE_DESCR1>
-        <P_ARTICLE_DESCR2>${escapeXml(item.secondary_description)}</P_ARTICLE_DESCR2>
-        <P_ARTICLE_ORDERNR>${escapeXml(item.part_number)}</P_ARTICLE_ORDERNR>
-        <P_ARTICLE_DEVTAG>${escapeXml(item.reference_designator)}</P_ARTICLE_DEVTAG>
-        <P_ARTICLE_QUANTITY_IN_PROJECT_UNIT>${String(item.quantity)}</P_ARTICLE_QUANTITY_IN_PROJECT_UNIT>
-        <P_ARTICLE_SALESPRICE_1>${price}</P_ARTICLE_SALESPRICE_1>
-        <P_ARTICLE_SPARE>${item.is_spare ? '1' : '0'}</P_ARTICLE_SPARE>
-      </Part>\n`;
+      xml += `      <Part>\n`;
+      xml += renderTag('P_ARTICLE_MANUFACTURER', item.manufacturer, '        ') + '\n';
+      xml += renderTag('P_ARTICLE_DESCR1', item.description, '        ') + '\n';
+      xml += renderTag('P_ARTICLE_DESCR2', item.secondary_description, '        ') + '\n';
+      xml += renderTag('P_ARTICLE_ORDERNR', item.part_number, '        ') + '\n';
+      xml += renderTag('P_ARTICLE_DEVTAG', item.reference_designator, '        ') + '\n';
+      xml += renderTag('P_ARTICLE_QUANTITY_IN_PROJECT_UNIT', item.quantity, '        ') + '\n';
+      xml += renderTag('P_ARTICLE_SALESPRICE_1', item.unit_price, '        ') + '\n';
+      xml += renderTag('P_ARTICLE_SPARE', item.is_spare ? '1' : '0', '        ') + '\n';
+      xml += `      </Part>\n`;
     });
 
     xml += `    </KittingLocation>\n`;

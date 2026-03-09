@@ -427,7 +427,7 @@ export function SettingsPage() {
               Version {appVersion}
             </p>
             <p className="text-sm text-muted-foreground mt-2">
-              Unified platform for BOM translation, quoting, heat/load calculations, and label generation.
+              Unified platform for BOM conversion, quoting, heat/load calculations, and label generation.
             </p>
           </div>
         </CardContent>

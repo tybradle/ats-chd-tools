@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "ATS CHD Tools",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "identifier": "com.ats.chd-tools",
   "build": {
     "frontendDist": "../dist",
@@ -13,8 +13,8 @@
     "windows": [
       {
         "title": "ATS CHD Tools",
-        "width": 1280,
-        "height": 800,
+        "width": 1440,
+        "height": 900,
         "minWidth": 900,
         "minHeight": 600,
         "resizable": true,
@@ -28,7 +28,10 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["msi", "nsis"],
+    "targets": [
+      "msi",
+      "nsis"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -42,6 +45,6 @@
       "timestampUrl": ""
     },
     "shortDescription": "ATS CHD Department Tools",
-    "longDescription": "Unified platform for BOM translation, quoting, heat/load calculations, and label generation."
+    "longDescription": "Unified platform for BOM conversion, quoting, heat/load calculations, and label generation."
   }
 }

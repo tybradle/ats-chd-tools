@@ -1,154 +1,228 @@
-<!-- OPENSPEC:START -->
-<!-- Last updated: 2026-01-21 (Git Practices test) -->
-# OpenSpec Instructions
+# ATS CHD Tools - Agent Development & Assistance Guide
 
-These instructions are for AI assistants working in this project.
+<instructions>
+This guide provides comprehensive assistance for AI agents and developers setting up, running, and troubleshooting ATS CHD Tools.
 
-Always open `@/openspec/AGENTS.md` when the request:
-- Mentions planning or proposals (words like proposal, spec, change, plan)
-- Introduces new capabilities, breaking changes, architecture shifts, or big performance/security work
-- Sounds ambiguous and you need the authoritative spec before coding
+## Document Purpose
+This is the primary reference for coding agents to understand project structure, standards, and workflows.
+</instructions>
 
-Use `@/openspec/AGENTS.md` to learn:
-- How to create and apply change proposals
-- Spec format and conventions
-- Project structure and guidelines
-
-Keep this managed block so 'openspec update' can refresh the instructions.
-
-<!-- OPENSPEC:END -->
-
-## Workflow (IMPORTANT)
-
-**DO NOT use GSD workflow** — The `.planning/` directory has been archived to `.planning-archive-2026-01-21/` and `.memory/` to `.memory-archive-2026-01-21/`. Use the new documentation structure below.
-
-### Reference Documents
-
-| Document | Purpose |
-|----------|---------|
-| `docs/REQUIREMENTS.md` | v1 scope checklist — what we're building toward |
-| `docs/ROADMAP.md` | High-level roadmap and phase breakdown |
-| `docs/architecture/concerns.md` | Technical debt and known issues to address |
-| `docs/architecture/decisions.md` | Foundational architectural decisions |
-| `.planning-archive-2026-01-21/` | Historical GSD context (read-only) |
-| `.memory-archive-2026-01-21/` | Historical memory artifacts (read-only) |
-
-### Standard Workflow
-
-1. **Read requirements + constraints** — Check `docs/REQUIREMENTS.md`, `docs/architecture/decisions.md`, and `docs/architecture/concerns.md` to understand constraints and goals
-2. **Discuss approach** — Work with the user to clarify the implementation strategy (use Architect agent if needed)
-3. **Implement incrementally** — Execute changes via Executor agent in small, coherent steps
-4. **Validate** — Test changes manually and review code for compliance with project standards
-5. **Keep changes small** — Each increment should be testable and independently valuable
-
-### Planning & Specs
-
-If you need to create formal specs or proposals, use **OpenSpec** (see `@/openspec/AGENTS.md`).
+<mandatory_workflow>
+## 🚨 MANDATORY STARTUP WORKFLOW 🚨
+**EVERY session, task, or coding sprint MUST start by querying the Megamemory Knowledge Graph.**
+Before beginning any research, planning, or codebase modifications, you must:
+1. Run the `mcp_megamemory_list_roots` or `mcp_megamemory_understand` tools to retrieve the current architectural foundation.
+2. Ground yourself in the returned concepts to ensure you do not hallucinate architecture constraints or deviate from the established platform decisions.
+</mandatory_workflow>
 
 ---
 
-# ATS CHD Tools - AI Agent Guidelines
+<overview>
+## Repository Overview
 
-## Project Overview
-Unified desktop application platform for the ATS CHD department.
-**Target**: Windows desktop, 100% offline, single-user, local SQLite database.
+### Software Type & Purpose
+**ATS CHD Tools** is a unified desktop application platform that replaces multiple Excel-based workflows for the ATS CHD department with a single Tauri desktop app.
 
-## Tech Stack
-- **Core**: React 19, TypeScript 5, Vite 6
-- **Desktop Wrapper**: Tauri 2.0 (Rust backend, minimal logic)
-- **Styling**: TailwindCSS 4, shadcn/ui, Lucide React
-- **State Management**: 
-  - Global: Zustand (stores in `src/stores/`)
-  - Server State/Data: Custom async patterns (see Code Patterns)
-  - Local: `useState`/`useReducer`
-- **Routing**: React Router 7
-- **Validation**: Zod + React Hook Form
-- **Database**: SQLite (`@tauri-apps/plugin-sql`)
+**Key Characteristics:**
+- **Platform**: Windows desktop application
+- **Deployment**: 100% offline capable, single-user
+- **Installer Size**: ~15-20 MB
+- **Architecture**: Tauri 2.9 (Rust backend) + React 19 (TypeScript frontend)
 
-## Critical Implementation Rules
+### Main Technologies Used
+| Technology | Purpose | Version |
+|------------|---------|---------|
+| Tauri | Desktop application framework | 2.9 |
+| React | User interface framework | 19 |
+| TypeScript | Programming language | 5.9 |
+| SQLite | Local database | Built-in |
+| TailwindCSS | UI styling | 4.1 |
+| shadcn/ui | Pre-built UI components | Latest |
+
+### Modules Included
+1. **BOM Converter** (Primary) - Convert BOMs between CSV, Excel, XML, and EPLAN formats
+2. **Parts Library** - Master parts catalog with full-text search
+3. **Glenair Part Number Creator** - Build Glenair part numbers
+4. **Heat/Load Calculator** - Electrical heat dissipation and load requirements (Active development)
+
+### Future Modules (Planned)
+- QR Label Generator
+- Quoting Workbook
+</overview>
+
+---
+
+<resources>
+## Official Documentation Resources
+
+### Primary Documentation
+- **Project README**: `README.md` - Basic project information
+- **Project Overview**: `PROJECT.md` - Current state and module status
+- **Architecture**: `ARCHITECTURE.md` - Technical architecture details
+- **Code Style**: `CODE_STYLE.md` - Coding conventions (for reference)
+
+### External Documentation
+| Technology | Documentation URL |
+|------------|-------------------|
+| Tauri 2.0 | https://v2.tauri.app/ |
+| React 19 | https://react.dev/ |
+| TailwindCSS | https://tailwindcss.com/docs |
+| shadcn/ui | https://ui.shadcn.com/ |
+| Zustand | https://zustand-demo.pmnd.rs/ |
+
+### Key Documentation Files
+```
+ats-chd-tools/
+├── README.md                    # Basic project info
+├── PROJECT.md                   # Project summary and status
+├── ARCHITECTURE.md              # Technical architecture
+├── CODE_STYLE.md                # Coding conventions
+└── .github/workflows/
+    └── build-windows.yml        # CI/CD build configuration
+```
+</resources>
+
+---
+
+<structure>
+## Key Directory Structure
+
+```
+ats-chd-tools/
+├── src/                          # Frontend application source code
+│   ├── components/
+│   │   ├── ui/                   # Pre-built UI components (DO NOT MODIFY)
+│   │   ├── layout/               # App shell and navigation
+│   │   ├── bom/                  # BOM Converter module
+│   │   └── glenair/              # Glenair Part Number Creator
+│   ├── pages/                    # Application pages/screens
+│   ├── lib/
+│   │   └── db/
+│   │       └── client.ts        # Database access layer
+│   ├── stores/                   # State management (Zustand)
+│   ├── types/                    # TypeScript type definitions
+│   ├── App.tsx                   # Route configuration
+│   └── main.tsx                  # Application entry point
+│
+├── src-tauri/                    # Rust backend application
+│   ├── src/
+│   │   ├── main.rs              # Binary entry point
+│   │   └── lib.rs               # Tauri app setup
+│   ├── migrations/               # Database schema migrations
+│   │   ├── 001_initial.sql      # Core tables (parts, manufacturers)
+│   │   ├── 002_bom_tables.sql   # BOM module tables
+│   │   └── 003_glenair_tables.sql # Glenair module tables
+│   ├── icons/                    # Application icons
+│   ├── Cargo.toml               # Rust dependencies
+│   └── tauri.conf.json          # Tauri configuration
+│
+├── public/                       # Static assets
+├── docs/                         # Documentation
+│   └── plans/                    # Implementation plans
+├── .github/workflows/            # CI/CD workflows
+│
+├── package.json                  # Node.js dependencies and scripts
+├── vite.config.ts               # Vite build configuration
+├── tsconfig.json                # TypeScript configuration
+├── eslint.config.js             # Code linting rules
+├── .env.example                 # Environment variable template
+└── README.md                    # Project overview
+```
+
+### Application Data Locations
+- **Database**: Created automatically on first run (location varies by OS)
+- **Configuration**: `src-tauri/tauri.conf.json` (developer-managed)
+- **Logs**: Development logs shown in terminal; production logs handled by Tauri
+
+</structure>
+
+---
+
+<setup>
+## Setup & Installation
+
+### Prerequisites
+
+**Required Software:**
+1. **Node.js** - JavaScript runtime (version 20 or higher recommended)
+2. **npm** - Node package manager
+3. **Rust** - Required for building from source
+4. **WebView2** - Windows only
+
+### Development Build
+
+```bash
+npm install
+npm run tauri:dev
+```
+
+### Database Setup
+
+The application automatically creates and initializes the SQLite database on first launch.
+
+**Migrations** (run automatically):
+1. `001_initial.sql` - Core tables (manufacturers, categories, parts)
+2. `002_bom_tables.sql` - BOM module tables
+3. `003_glenair_tables.sql` - Glenair module tables
+</setup>
+
+---
+
+<usage>
+## Running & Usage
+
+### Essential Commands
+| Command | Purpose |
+|---------|---------|
+| `npm run tauri:dev` | Start application (development) |
+| `npm run tauri:build` | Build Windows installer |
+| `npm run version:bump`| Sync versions across app metadata |
+| `npm run lint` | Check code quality |
+| `npm run test` | Run Vitest suite |
+| `npm run db:reset` | Reset local database |
+
+### Common Usage Patterns
+
+#### 1. BOM Converter Module
+**Workflow:**
+1. Create or open a BOM project
+2. Add locations (e.g., "Panel A")
+3. Add items via CSV import, parts library, or manual entry
+4. Export to Excel, XML, or EPLAN (.zw1)
+
+#### 2. Glenair Part Number Creator
+**Workflow:**
+1. Select shell style and configure options
+2. View generated part number
+3. Copy to clipboard or save to BOM
+
+#### 3. Parts Library
+**Features:**
+- Full-text search (SQLite FTS5)
+- Filter by manufacturer/category
+- Manage pricing and metadata
+</usage>
+
+---
+
+<coding_standards>
+## Coding Standards
 
 ### 1. Database & Data Access (STRICT)
-- **Single Source of Truth**: All SQL queries MUST reside in `src/lib/db/client.ts`.
+- **Single Source of Truth**: All SQL queries MUST reside in `src/lib/db/client.ts` (or `real-client.ts`).
 - **Parameterized Queries**: ALWAYS use `?` placeholders. NEVER use string interpolation.
-  - ✅ `query("SELECT * FROM parts WHERE id = ?", [id])`
-  - ❌ `query("SELECT * FROM parts WHERE id = " + id)`
 - **Migrations**: Schema changes MUST be added as numbered SQL files in `src-tauri/migrations/`.
-  - Format: `NNN_description.sql` (e.g., `005_add_inventory.sql`).
 
 ### 2. Components & UI
-- **shadcn/ui**: Use existing components in `src/components/ui/`. DO NOT modify them manually; use CLI if needed.
-- **Styling**: Use Tailwind utility classes. Use `cn()` from `@/lib/utils` for conditional merging.
+- **shadcn/ui**: Use existing components in `src/components/ui/`.
 - **Icons**: Use `lucide-react`.
-- **No Class Components**: Use functional components with hooks.
-- **No 'use client'**: This is a Vite SPA, not Next.js.
+- **Functional Components**: Use hooks exclusively.
 
-### 3. File Structure & Naming
-- **Components**: `PascalCase` (e.g., `BomTable.tsx`) inside `src/components/` or `src/pages/`.
-- **Files**: `kebab-case` for all other files (e.g., `bom-store.ts`, `data-utils.ts`).
-- **Imports**: Use `@/` alias for `src/`.
-  - Order: React -> 3rd Party -> `@/components` -> `@/stores` -> `@/types` -> `@/lib`.
+### 3. State Management
+- **Global State**: Use Zustand stores in `src/stores/`.
+- **Form Handling**: Use `react-hook-form` + `zod`.
 
 ### 4. TypeScript & Safety
-- **Strict Mode**: No `any`. Use `unknown` or specific types.
-- **Types**: Define interfaces in `src/types/`. Prefer `interface` over `type` for objects.
+- **No `any`**: Use `unknown` or specific types.
 - **Error Handling**: Wrap async operations in `try/catch`. Display user errors via `sonner` toast.
-
-## Development Workflow
-
-### Adding a New Feature
-1.  **Database**: Add migration in `src-tauri/migrations/` if schema changes are needed.
-2.  **Types**: Define data shapes in `src/types/`.
-3.  **Data Layer**: Add query functions to `src/lib/db/client.ts`.
-4.  **State**: Create/Update Zustand store in `src/stores/` to handle data fetching/caching.
-5.  **UI**: Build components in `src/components/` using shadcn/ui primitives.
-
-### Common Commands
-
-| Command | Description |
-|---------|-------------|
-| `npm run tauri:dev` | Start full desktop app in dev mode (Recommended) |
-| `npm run dev` | Start web-only dev server (No native APIs) |
-| `npm run lint` | Run ESLint |
-| `npm run lint -- --fix` | Auto-fix linting issues |
-| `npm run tauri:build` | Build for production |
-| `npm run db:reset` | **Destructive**: Delete and reset local database |
-| `npm run db:seed:bom` | Seed BOM test data |
-
-## Code Patterns
-
-### Zustand Store Pattern
-Follow this pattern for async data stores:
-
-```typescript
-interface MyStore {
-  data: MyType[];
-  loading: boolean;
-  error: string | null;
-  fetchData: () => Promise<void>;
-}
-
-export const useMyStore = create<MyStore>((set) => ({
-  data: [],
-  loading: false,
-  error: null,
-  fetchData: async () => {
-    set({ loading: true, error: null });
-    try {
-      const result = await db.query("...");
-      set({ data: result, loading: false });
-    } catch (e) {
-      set({ error: String(e), loading: false });
-      toast.error("Failed to fetch data");
-    }
-  }
-}));
-```
-
-### Database Query Pattern
-```typescript
-// src/lib/db/client.ts
-export const projects = {
-  getAll: () => query<Project>("SELECT * FROM projects ORDER BY name"),
-  create: (name: string) => execute("INSERT INTO projects (name) VALUES (?)", [name])
-};
-```
+</coding_standards>

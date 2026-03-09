@@ -14,7 +14,7 @@ const modules = [
   {
     to: "/bom",
     icon: FileSpreadsheet,
-    title: "BOM Translation",
+    title: "BOM Converter",
     description: "Convert Bills of Materials between formats. Import CSV, export to Excel, XML, or ZW1.",
     status: "active" as const,
   },
