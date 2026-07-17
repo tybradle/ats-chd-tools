@@ -102,6 +102,20 @@ export interface BOMExport {
   exported_at: string;
 }
 
+// Item Snapshots (undo/history for import + replace + restore operations)
+export interface BOMItemSnapshot {
+  id: number;
+  location_id: number;
+  project_id: number;
+  label: string;
+  item_count: number;
+  created_at: string;
+}
+
+export interface BOMItemSnapshotWithData extends BOMItemSnapshot {
+  snapshot_data: string; // JSON string of Omit<BOMItem, 'id' | 'created_at' | 'updated_at'>[]
+}
+
 // CSV Import Types
 export interface CSVRow {
   [key: string]: string;

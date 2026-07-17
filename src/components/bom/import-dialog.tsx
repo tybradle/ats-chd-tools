@@ -10,13 +10,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
 import { readFile } from '@tauri-apps/plugin-fs';
 import { open } from '@tauri-apps/plugin-dialog';
 import { parseCSV, getCSVHeaders } from '@/lib/csv-parser';
 import { getExcelSheets, parseExcelSheet, getWorkbook, getExcelSheetPreview, type ExcelSheetPreview } from '@/lib/excel-parser';
 import { mapImportRowsToBOM } from '@/lib/import-utils';
 import { useBOMStore } from '@/stores/bom-store';
-import { bomItems, isTauri } from '@/lib/db/client';
+import { bomItems, bomItemSnapshots, isTauri } from '@/lib/db/client';
 import type { ColumnMapping, CSVRow } from '@/types/bom';
 import { toast } from 'sonner';
 import { FileUp, ArrowRight, ArrowLeft, Check, RefreshCw, Loader2 } from 'lucide-react';
@@ -43,6 +44,8 @@ export function ImportDialog({ open: isOpen, onOpenChange }: ImportDialogProps) 
   const [workbook, setWorkbook] = useState<import('xlsx').WorkBook | null>(null);
   const [sheetPreview, setSheetPreview] = useState<ExcelSheetPreview | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
+  const [replaceExisting, setReplaceExisting] = useState(false);
+  const [importFileName, setImportFileName] = useState('');
   const { currentScopePackageId, currentLocationId, loadItems } = useBOMStore();
 
   const resetState = () => {
@@ -61,6 +64,8 @@ export function ImportDialog({ open: isOpen, onOpenChange }: ImportDialogProps) 
     setWorkbook(null);
     setSheetPreview(null);
     setPreviewError(null);
+    setReplaceExisting(false);
+    setImportFileName('');
   };
 
   const processParsedRows = (rows: CSVRow[]) => {
@@ -154,6 +159,7 @@ export function ImportDialog({ open: isOpen, onOpenChange }: ImportDialogProps) 
       const isExcel = fileName.endsWith('.xlsx') || fileName.endsWith('.xls');
       setFileType(isExcel ? 'excel' : 'csv');
       setFileBuffer(contents);
+      setImportFileName(fileName.split(/[\\/]/).pop() || fileName);
 
       let rows: CSVRow[] = [];
 
@@ -312,6 +318,23 @@ export function ImportDialog({ open: isOpen, onOpenChange }: ImportDialogProps) 
       // Give UI a chance to update
       await new Promise(resolve => setTimeout(resolve, 50));
 
+      // Snapshot the location's current items before any destructive change,
+      // so a bad import (or the replace below) can always be undone from History.
+      const currentItems = await bomItems.getByProject(currentScopePackageId, currentLocationId);
+      if (currentItems.length > 0) {
+        const label = replaceExisting
+          ? `Before replace: ${importFileName}`
+          : `Before import: ${importFileName}`;
+        await bomItemSnapshots.create(currentLocationId, currentScopePackageId, label, currentItems);
+      }
+
+      let replacedCount = 0;
+      if (replaceExisting) {
+        setProgress({ current: 0, total, message: 'Clearing existing items...' });
+        const del = await bomItems.deleteByLocation(currentLocationId);
+        replacedCount = del.rowsAffected;
+      }
+
       // Process in chunks
       const CHUNK_SIZE = 100;
       let processed = 0;
@@ -342,15 +365,28 @@ export function ImportDialog({ open: isOpen, onOpenChange }: ImportDialogProps) 
 
       setProgress({ current: total, total, message: 'Finalizing...' });
 
+      // Best-effort pruning of old history entries; never blocks import completion
+      await bomItemSnapshots.prune(currentLocationId, 10).catch(err =>
+        console.warn('Snapshot prune failed (non-fatal):', err)
+      );
+
       // Single reload at the end
       await loadItems(currentScopePackageId, currentLocationId);
 
-      toast.success(`Imported ${total} items`);
+      toast.success(
+        replacedCount > 0
+          ? `Replaced ${replacedCount} items, imported ${total}`
+          : `Imported ${total} items`
+      );
       onOpenChange(false);
       resetState();
     } catch (error) {
       console.error('Import error:', error);
-      toast.error('Import failed');
+      toast.error(
+        replaceExisting
+          ? 'Import failed partway through. Use History to recover the previous state.'
+          : 'Import failed'
+      );
     } finally {
       setImporting(false);
       // clear progress after a moment or immediately
@@ -631,6 +667,23 @@ export function ImportDialog({ open: isOpen, onOpenChange }: ImportDialogProps) 
               Showing first {Math.min(15, csvData.length)} of {csvData.length} rows
             </p>
 
+            <div className="flex items-center space-x-2 pt-2">
+              <Checkbox
+                id="replace-existing"
+                checked={replaceExisting}
+                onCheckedChange={(checked) => setReplaceExisting(checked === true)}
+              />
+              <Label htmlFor="replace-existing" className="text-sm font-normal cursor-pointer">
+                Replace existing items in this location
+              </Label>
+            </div>
+            {replaceExisting && (
+              <p className="text-xs text-muted-foreground">
+                All current items in this location will be removed before importing.
+                A snapshot is saved automatically so you can undo this from History.
+              </p>
+            )}
+
             <div className="flex justify-between pt-4 border-t">
               <Button variant="outline" onClick={() => setStep('mapping')}>
                 <ArrowLeft className="w-4 h-4 mr-2" />
@@ -638,7 +691,11 @@ export function ImportDialog({ open: isOpen, onOpenChange }: ImportDialogProps) 
               </Button>
               <Button onClick={handleImport} disabled={importing}>
                 <Check className="w-4 h-4 mr-2" />
-                {importing ? 'Importing...' : `Import ${csvData.length} Items`}
+                {importing
+                  ? 'Importing...'
+                  : replaceExisting
+                    ? `Replace with ${csvData.length} Items`
+                    : `Import ${csvData.length} Items`}
               </Button>
             </div>
           </div>

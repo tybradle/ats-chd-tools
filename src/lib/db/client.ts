@@ -34,6 +34,7 @@ export const bomProjects = RealClient.bomProjects;
 export const bomLocations = RealClient.bomLocations;
 export const bomItems = RealClient.bomItems;
 export const bomExports = RealClient.bomExports;
+export const bomItemSnapshots = RealClient.bomItemSnapshots;
 
 export const glenair = RealClient.glenair;
 

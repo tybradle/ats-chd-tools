@@ -6,8 +6,9 @@ import type {
   BOMLocationWithCount,
   BOMItem,
   BOMItemWithLocation,
+  BOMItemSnapshot,
 } from '@/types/bom';
-import { bomJobProjects, bomPackages, bomLocations, bomItems, settings } from '@/lib/db/client';
+import { bomJobProjects, bomPackages, bomLocations, bomItems, bomItemSnapshots, settings } from '@/lib/db/client';
 
 interface BOMStore {
   // State
@@ -22,6 +23,8 @@ interface BOMStore {
   loading: boolean;
   error: string | null;
   pendingWrites: number;
+  snapshots: BOMItemSnapshot[];
+  snapshotsLoading: boolean;
 
   // UI State
   searchTerm: string;
@@ -65,6 +68,10 @@ interface BOMStore {
   moveItem: (id: number, direction: 'up' | 'down') => Promise<void>;
   bulkImportItems: (items: Omit<BOMItem, 'id' | 'created_at' | 'updated_at'>[]) => Promise<void>;
 
+  // History/Snapshot Actions
+  loadSnapshots: (locationId: number) => Promise<void>;
+  restoreSnapshot: (snapshotId: number) => Promise<void>;
+
   // UI Actions
   setSearchTerm: (term: string) => void;
   setSelectedManufacturers: (mfrs: string[]) => void;
@@ -89,6 +96,8 @@ export const useBOMStore = create<BOMStore>((set, get) => ({
   loading: false,
   error: null,
   pendingWrites: 0,
+  snapshots: [],
+  snapshotsLoading: false,
   searchTerm: '',
   selectedManufacturers: [],
   selectedCategories: [],
@@ -640,6 +649,40 @@ export const useBOMStore = create<BOMStore>((set, get) => ({
     } catch (error) {
       set({
         error: error instanceof Error ? error.message : 'Failed to import items',
+        loading: false,
+      });
+      throw error;
+    }
+  },
+
+  // History/Snapshot Actions
+  loadSnapshots: async (locationId) => {
+    set({ snapshotsLoading: true, error: null });
+    try {
+      const snapshots = await bomItemSnapshots.getByLocation(locationId);
+      set({ snapshots, snapshotsLoading: false });
+    } catch (error) {
+      set({
+        error: error instanceof Error ? error.message : 'Failed to load history',
+        snapshotsLoading: false,
+      });
+    }
+  },
+
+  restoreSnapshot: async (snapshotId) => {
+    const packageId = get().currentScopePackageId;
+    const locationId = get().currentLocationId;
+    if (!packageId || !locationId) return;
+
+    set({ loading: true, error: null });
+    try {
+      await bomItemSnapshots.restore(snapshotId);
+      await get().loadItems(packageId, locationId);
+      await get().loadSnapshots(locationId);
+      set({ loading: false });
+    } catch (error) {
+      set({
+        error: error instanceof Error ? error.message : 'Restore failed',
         loading: false,
       });
       throw error;

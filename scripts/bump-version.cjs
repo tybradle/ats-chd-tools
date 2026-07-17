@@ -16,8 +16,7 @@ if (!/^\d+\.\d+\.\d+$/.test(newVersion)) {
 
 const filesToUpdate = [
   { name: 'package.json', path: path.join(__dirname, '../package.json') },
-  { name: 'tauri.conf.json', path: path.join(__dirname, '../src-tauri/tauri.conf.json') },
-  { name: 'update.json', path: path.join(__dirname, '../update.json') }
+  { name: 'tauri.conf.json', path: path.join(__dirname, '../src-tauri/tauri.conf.json') }
 ];
 
 filesToUpdate.forEach(file => {

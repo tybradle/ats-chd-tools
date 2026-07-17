@@ -18,13 +18,14 @@ import {
 import { DenseInput } from '@/components/ui/dense-input';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Trash2, Copy, Search, Plus, FileUp, FileDown, Filter, X, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
+import { Trash2, Copy, Search, Plus, FileUp, FileDown, Filter, X, ArrowUpDown, ArrowUp, ArrowDown, History } from 'lucide-react';
 import { useBOMStore } from '@/stores/bom-store';
 import type { BOMItem } from '@/types/bom';
 
 import { PartSearchDialog } from './part-search-dialog';
 import { ImportDialog } from './import-dialog';
 import { ExportDialog } from './export-dialog';
+import { HistoryDialog } from './history-dialog';
 import { toast } from 'sonner';
 import {
   DropdownMenu,
@@ -71,6 +72,7 @@ export function BomTable() {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isExportOpen, setIsExportOpen] = useState(false);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [sorting, setSorting] = useState<SortingState>([]);
   
   // Extract unique manufacturers and categories for filters
@@ -327,6 +329,10 @@ export function BomTable() {
             <FileUp className="w-4 h-4 mr-2" />
             Import BOM
           </Button>
+          <Button size="sm" variant="outline" onClick={() => setIsHistoryOpen(true)}>
+            <History className="w-4 h-4 mr-2" />
+            History
+          </Button>
         </div>
 
         <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -519,6 +525,11 @@ export function BomTable() {
       <ExportDialog
         open={isExportOpen}
         onOpenChange={setIsExportOpen}
+      />
+
+      <HistoryDialog
+        open={isHistoryOpen}
+        onOpenChange={setIsHistoryOpen}
       />
     </div>
   );

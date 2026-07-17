@@ -60,8 +60,8 @@ Deferred to future release. Tracked but not in current roadmap.
 
 ### Architecture Expansion
 
-- **ARCH-01**: Centralized server database support for multi-user scenarios
-- **ARCH-02**: Web app deployment mode with backend server (alternative to desktop-only)
+- ~~**ARCH-01**: Centralized server database support for multi-user scenarios~~ — **Cancelled.** Evaluated and deferred indefinitely. Local SQLite is the permanent target architecture.
+- ~~**ARCH-02**: Web app deployment mode with backend server (alternative to desktop-only)~~ — **Cancelled.** Tauri desktop-only is the permanent deployment model.
 - **DATA-05**: Deeper Parts/Glenair catalog integration and expansion
 
 ## Out of Scope

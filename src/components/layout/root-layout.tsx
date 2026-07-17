@@ -17,7 +17,6 @@ import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { GlobalProjectManager } from "@/components/shared/global-project-manager";
-import { NetworkUpdater } from "./network-updater";
 import { useAppStore } from "@/stores/app-store";
 import { getVersion } from "@tauri-apps/api/app";
 
@@ -153,7 +152,6 @@ export function RootLayout() {
       </footer>
 
       <GlobalProjectManager />
-      <NetworkUpdater />
     </div>
   );
 }

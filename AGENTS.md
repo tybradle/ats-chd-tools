@@ -1,228 +1,36 @@
-# ATS CHD Tools - Agent Development & Assistance Guide
+# AGENTS.md
 
-<instructions>
-This guide provides comprehensive assistance for AI agents and developers setting up, running, and troubleshooting ATS CHD Tools.
+## Startup Gate (required)
+- Before touching code, query Megamemory (`megamemory:list_roots` or `megamemory:understand`) and ground decisions in returned concepts.
 
-## Document Purpose
-This is the primary reference for coding agents to understand project structure, standards, and workflows.
-</instructions>
+## Commands You Actually Need
+- `npm run tauri:dev` = real app mode (Vite + Tauri). Use this for anything that touches DB, file dialogs, or Tauri APIs.
+- `npm run dev` = frontend-only UI mode; DB-backed features are not reliable here.
+- `npm run lint`, `npm run test`, `npm run build` are the practical verification trio (`build` runs `tsc -b` + Vite build).
+- Focused tests: `npm run test -- src/path/to/file.test.ts`.
+- `npm run db:reset` deletes the app DB and relies on app restart to re-run migrations.
+- `npm run version:bump <x.y.z>` updates `package.json` and `src-tauri/tauri.conf.json` together. No in-app updater exists; builds are distributed and installed manually during beta.
 
-<mandatory_workflow>
-## 🚨 MANDATORY STARTUP WORKFLOW 🚨
-**EVERY session, task, or coding sprint MUST start by querying the Megamemory Knowledge Graph.**
-Before beginning any research, planning, or codebase modifications, you must:
-1. Run the `mcp_megamemory_list_roots` or `mcp_megamemory_understand` tools to retrieve the current architectural foundation.
-2. Ground yourself in the returned concepts to ensure you do not hallucinate architecture constraints or deviate from the established platform decisions.
-</mandatory_workflow>
+## Architecture Truths (verify against code)
+- App is Tauri-first: DB layer is `src/lib/db/real-client.ts`, re-exported by `src/lib/db/client.ts`; no mock DB fallback.
+- SQL plugin entrypoint is `Database.load("sqlite:ats-chd-tools.db")` in `src/lib/db/real-client.ts`.
+- Tauri migrations are registered in Rust at `src-tauri/src/lib.rs` (currently versions 1-6).
+- Frontend entry is `src/main.tsx`; routes are in `src/App.tsx`; shell is `src/components/layout/root-layout.tsx`.
+- Navigation currently exposes Home, BOM Converter, Parts Library, Load Calculator, Settings (Glenair route exists but is hidden from sidebar nav).
 
----
+## DB + Migration Gotchas (easy to get wrong)
+- DB reset path on Windows is `%APPDATA%\\com.ats.chd-tools\\ats-chd-tools.db` (Roaming), not LocalAppData.
+- Do not edit old migration files after release; add a new numbered SQL migration in `src-tauri/migrations/` and wire it in `src-tauri/src/lib.rs`.
+- Migration SQL is embedded via `include_str!`; if migration edits are not picked up, force a Rust rebuild/restart.
+- Keep SQL centralized in `src/lib/db/real-client.ts` and parameterized (`?` placeholders only).
 
-<overview>
-## Repository Overview
+## Editing Conventions That Matter Here
+- Do not modify `src/components/ui/` directly (shadcn primitives).
+- Use Zustand stores in `src/stores/` for async data flow and user-facing error toasts (`sonner`).
+- Use `@/` imports (alias to `src`).
+- BOM inline edits currently call store updates on keystroke in `src/components/bom/bom-table.tsx`; avoid adding more high-frequency write paths without debounce/commit strategy.
 
-### Software Type & Purpose
-**ATS CHD Tools** is a unified desktop application platform that replaces multiple Excel-based workflows for the ATS CHD department with a single Tauri desktop app.
-
-**Key Characteristics:**
-- **Platform**: Windows desktop application
-- **Deployment**: 100% offline capable, single-user
-- **Installer Size**: ~15-20 MB
-- **Architecture**: Tauri 2.9 (Rust backend) + React 19 (TypeScript frontend)
-
-### Main Technologies Used
-| Technology | Purpose | Version |
-|------------|---------|---------|
-| Tauri | Desktop application framework | 2.9 |
-| React | User interface framework | 19 |
-| TypeScript | Programming language | 5.9 |
-| SQLite | Local database | Built-in |
-| TailwindCSS | UI styling | 4.1 |
-| shadcn/ui | Pre-built UI components | Latest |
-
-### Modules Included
-1. **BOM Converter** (Primary) - Convert BOMs between CSV, Excel, XML, and EPLAN formats
-2. **Parts Library** - Master parts catalog with full-text search
-3. **Glenair Part Number Creator** - Build Glenair part numbers
-4. **Heat/Load Calculator** - Electrical heat dissipation and load requirements (Active development)
-
-### Future Modules (Planned)
-- QR Label Generator
-- Quoting Workbook
-</overview>
-
----
-
-<resources>
-## Official Documentation Resources
-
-### Primary Documentation
-- **Project README**: `README.md` - Basic project information
-- **Project Overview**: `PROJECT.md` - Current state and module status
-- **Architecture**: `ARCHITECTURE.md` - Technical architecture details
-- **Code Style**: `CODE_STYLE.md` - Coding conventions (for reference)
-
-### External Documentation
-| Technology | Documentation URL |
-|------------|-------------------|
-| Tauri 2.0 | https://v2.tauri.app/ |
-| React 19 | https://react.dev/ |
-| TailwindCSS | https://tailwindcss.com/docs |
-| shadcn/ui | https://ui.shadcn.com/ |
-| Zustand | https://zustand-demo.pmnd.rs/ |
-
-### Key Documentation Files
-```
-ats-chd-tools/
-├── README.md                    # Basic project info
-├── PROJECT.md                   # Project summary and status
-├── ARCHITECTURE.md              # Technical architecture
-├── CODE_STYLE.md                # Coding conventions
-└── .github/workflows/
-    └── build-windows.yml        # CI/CD build configuration
-```
-</resources>
-
----
-
-<structure>
-## Key Directory Structure
-
-```
-ats-chd-tools/
-├── src/                          # Frontend application source code
-│   ├── components/
-│   │   ├── ui/                   # Pre-built UI components (DO NOT MODIFY)
-│   │   ├── layout/               # App shell and navigation
-│   │   ├── bom/                  # BOM Converter module
-│   │   └── glenair/              # Glenair Part Number Creator
-│   ├── pages/                    # Application pages/screens
-│   ├── lib/
-│   │   └── db/
-│   │       └── client.ts        # Database access layer
-│   ├── stores/                   # State management (Zustand)
-│   ├── types/                    # TypeScript type definitions
-│   ├── App.tsx                   # Route configuration
-│   └── main.tsx                  # Application entry point
-│
-├── src-tauri/                    # Rust backend application
-│   ├── src/
-│   │   ├── main.rs              # Binary entry point
-│   │   └── lib.rs               # Tauri app setup
-│   ├── migrations/               # Database schema migrations
-│   │   ├── 001_initial.sql      # Core tables (parts, manufacturers)
-│   │   ├── 002_bom_tables.sql   # BOM module tables
-│   │   └── 003_glenair_tables.sql # Glenair module tables
-│   ├── icons/                    # Application icons
-│   ├── Cargo.toml               # Rust dependencies
-│   └── tauri.conf.json          # Tauri configuration
-│
-├── public/                       # Static assets
-├── docs/                         # Documentation
-│   └── plans/                    # Implementation plans
-├── .github/workflows/            # CI/CD workflows
-│
-├── package.json                  # Node.js dependencies and scripts
-├── vite.config.ts               # Vite build configuration
-├── tsconfig.json                # TypeScript configuration
-├── eslint.config.js             # Code linting rules
-├── .env.example                 # Environment variable template
-└── README.md                    # Project overview
-```
-
-### Application Data Locations
-- **Database**: Created automatically on first run (location varies by OS)
-- **Configuration**: `src-tauri/tauri.conf.json` (developer-managed)
-- **Logs**: Development logs shown in terminal; production logs handled by Tauri
-
-</structure>
-
----
-
-<setup>
-## Setup & Installation
-
-### Prerequisites
-
-**Required Software:**
-1. **Node.js** - JavaScript runtime (version 20 or higher recommended)
-2. **npm** - Node package manager
-3. **Rust** - Required for building from source
-4. **WebView2** - Windows only
-
-### Development Build
-
-```bash
-npm install
-npm run tauri:dev
-```
-
-### Database Setup
-
-The application automatically creates and initializes the SQLite database on first launch.
-
-**Migrations** (run automatically):
-1. `001_initial.sql` - Core tables (manufacturers, categories, parts)
-2. `002_bom_tables.sql` - BOM module tables
-3. `003_glenair_tables.sql` - Glenair module tables
-</setup>
-
----
-
-<usage>
-## Running & Usage
-
-### Essential Commands
-| Command | Purpose |
-|---------|---------|
-| `npm run tauri:dev` | Start application (development) |
-| `npm run tauri:build` | Build Windows installer |
-| `npm run version:bump`| Sync versions across app metadata |
-| `npm run lint` | Check code quality |
-| `npm run test` | Run Vitest suite |
-| `npm run db:reset` | Reset local database |
-
-### Common Usage Patterns
-
-#### 1. BOM Converter Module
-**Workflow:**
-1. Create or open a BOM project
-2. Add locations (e.g., "Panel A")
-3. Add items via CSV import, parts library, or manual entry
-4. Export to Excel, XML, or EPLAN (.zw1)
-
-#### 2. Glenair Part Number Creator
-**Workflow:**
-1. Select shell style and configure options
-2. View generated part number
-3. Copy to clipboard or save to BOM
-
-#### 3. Parts Library
-**Features:**
-- Full-text search (SQLite FTS5)
-- Filter by manufacturer/category
-- Manage pricing and metadata
-</usage>
-
----
-
-<coding_standards>
-## Coding Standards
-
-### 1. Database & Data Access (STRICT)
-- **Single Source of Truth**: All SQL queries MUST reside in `src/lib/db/client.ts` (or `real-client.ts`).
-- **Parameterized Queries**: ALWAYS use `?` placeholders. NEVER use string interpolation.
-- **Migrations**: Schema changes MUST be added as numbered SQL files in `src-tauri/migrations/`.
-
-### 2. Components & UI
-- **shadcn/ui**: Use existing components in `src/components/ui/`.
-- **Icons**: Use `lucide-react`.
-- **Functional Components**: Use hooks exclusively.
-
-### 3. State Management
-- **Global State**: Use Zustand stores in `src/stores/`.
-- **Form Handling**: Use `react-hook-form` + `zod`.
-
-### 4. TypeScript & Safety
-- **No `any`**: Use `unknown` or specific types.
-- **Error Handling**: Wrap async operations in `try/catch`. Display user errors via `sonner` toast.
-</coding_standards>
+## Tests and Tooling Notes
+- Vitest uses `jsdom` with setup at `src/test/setup.ts`.
+- ESLint ignores build outputs (`dist`, `src-tauri/target/**`, `tauri-codegen-assets/**`).
+- No repo CI workflow is currently present in `.github/workflows`; do local verification before handing off.

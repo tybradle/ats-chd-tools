@@ -11,8 +11,8 @@ export function parseQuantity(value: string): number {
   if (!clean) return 1;
 
   // Try to find the first number in the string (integer or float)
-  // Fix: Allow commas in the match, then remove them to handle "1,200"
-  const match = clean.match(/(\d{1,3}(,\d{3})*(\.\d+)?|\d+(\.\d+)?|\.\d+)/);
+  // Allow commas in the match, then remove them to handle "1,200"
+  const match = clean.match(/\d[\d,]*(\.\d+)?|\.\d+/);
   if (match) {
     const numStr = match[0].replace(/,/g, '');
     const num = parseFloat(numStr);
@@ -36,7 +36,7 @@ export function parseCurrency(value: string): number | null {
   // But be careful not to strip digits.
   // Strategy: Extract the first valid number sequence
 
-  const match = clean.match(/(\d{1,3}(,\d{3})*(\.\d+)?|\d+(\.\d+)?|\.\d+)/);
+  const match = clean.match(/\d[\d,]*(\.\d+)?|\.\d+/);
   if (match) {
     // Remove commas from "1,000.00" before parsing
     const numStr = match[0].replace(/,/g, '');

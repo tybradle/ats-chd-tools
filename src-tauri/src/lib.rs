@@ -44,6 +44,12 @@ pub fn run() {
             sql: include_str!("../migrations/006_part_electrical_sccr.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 7,
+            description: "BOM item snapshots for import undo/history",
+            sql: include_str!("../migrations/007_bom_item_snapshots.sql"),
+            kind: MigrationKind::Up,
+        },
     ];
 
     tauri::Builder::default()
@@ -78,9 +84,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::db_maintenance::backup_database,
-            commands::db_maintenance::restore_database,
-            commands::updater::check_network_update,
-            commands::updater::install_network_update
+            commands::db_maintenance::restore_database
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

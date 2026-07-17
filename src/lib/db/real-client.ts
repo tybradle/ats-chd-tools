@@ -407,7 +407,7 @@ export const settings = {
 // ============================================
 
 import type { GlenairContact, GlenairArrangement, GlenairPHM } from '@/types/glenair';
-import type { BOMProject, BOMLocation, BOMItem, BOMItemWithLocation, BOMProjectWithCounts, BOMLocationWithCount, BOMExport, ExportFormat, BOMJobProject, BOMPackage, BOMPackageWithCounts } from '@/types/bom';
+import type { BOMProject, BOMLocation, BOMItem, BOMItemWithLocation, BOMProjectWithCounts, BOMLocationWithCount, BOMExport, ExportFormat, BOMJobProject, BOMPackage, BOMPackageWithCounts, BOMItemSnapshot, BOMItemSnapshotWithData } from '@/types/bom';
 
 // BOM Job Projects (job #)
 export const bomJobProjects = {
@@ -723,11 +723,13 @@ export const bomItems = {
   bulkCreate: async (items: Omit<BOMItem, 'id' | 'created_at' | 'updated_at'>[]) => {
     if (items.length === 0) return [];
 
-    // Get highest sort_order for the project
+    // Get highest sort_order for this location (scoping by project alone let
+    // sort_order leak across locations within the same package)
     const projectId = items[0]?.project_id;
+    const locationId = items[0]?.location_id;
     const lastItem = await query<{ max_order: number }>(
-      'SELECT MAX(sort_order) as max_order FROM bom_items WHERE project_id = ?',
-      [projectId]
+      'SELECT MAX(sort_order) as max_order FROM bom_items WHERE project_id = ? AND location_id = ?',
+      [projectId, locationId]
     );
     let startOrder = (lastItem[0]?.max_order ?? 0) + 1;
 
@@ -802,6 +804,9 @@ export const bomItems = {
     return execute(`DELETE FROM bom_items WHERE id IN (${placeholders})`, ids);
   },
 
+  deleteByLocation: (locationId: number) =>
+    execute('DELETE FROM bom_items WHERE location_id = ?', [locationId]),
+
   duplicate: async (id: number) => {
     const item = await bomItems.getById(id);
     if (!item) throw new Error('Item not found');
@@ -847,6 +852,94 @@ export const bomExports = {
 
   deleteByProject: (projectId: number) =>
     execute('DELETE FROM bom_exports WHERE project_id = ?', [projectId]),
+};
+
+// BOM Item Snapshots (undo/history for import + replace + restore operations)
+export const bomItemSnapshots = {
+  getByLocation: (locationId: number) =>
+    query<BOMItemSnapshot>(
+      `SELECT id, location_id, project_id, label, item_count, created_at
+       FROM bom_item_snapshots WHERE location_id = ? ORDER BY created_at DESC, id DESC`,
+      [locationId]
+    ),
+
+  getById: (id: number) =>
+    query<BOMItemSnapshotWithData>('SELECT * FROM bom_item_snapshots WHERE id = ?', [id])
+      .then(rows => rows[0] ?? null),
+
+  create: (
+    locationId: number,
+    projectId: number,
+    label: string,
+    items: BOMItem[]
+  ) => {
+    // Note: `id` is included in the stored JSON but ignored on restore
+    // (bulkCreate always assigns fresh ids) - simpler than stripping it here.
+    const snapshotData = JSON.stringify(items);
+    return execute(
+      `INSERT INTO bom_item_snapshots (location_id, project_id, label, snapshot_data, item_count)
+       VALUES (?, ?, ?, ?, ?)`,
+      [locationId, projectId, label, snapshotData, items.length]
+    );
+  },
+
+  // Keep only the `keep` most recent snapshots for a location; prune the rest.
+  prune: (locationId: number, keep = 10) =>
+    execute(
+      `DELETE FROM bom_item_snapshots
+       WHERE location_id = ?
+       AND id NOT IN (
+         SELECT id FROM bom_item_snapshots
+         WHERE location_id = ?
+         ORDER BY created_at DESC, id DESC
+         LIMIT ?
+       )`,
+      [locationId, locationId, keep]
+    ),
+
+  delete: (id: number) =>
+    execute('DELETE FROM bom_item_snapshots WHERE id = ?', [id]),
+
+  // Restore a snapshot: snapshots the current state first (so the restore
+  // itself is undoable), then swaps the location's contents.
+  restore: async (snapshotId: number) => {
+    const snapshot = await bomItemSnapshots.getById(snapshotId);
+    if (!snapshot) throw new Error('Snapshot not found');
+
+    const { location_id: locationId, project_id: projectId, snapshot_data, label } = snapshot;
+    const restoreItems: Omit<BOMItem, 'id' | 'created_at' | 'updated_at'>[] = JSON.parse(snapshot_data);
+
+    // Referenced parts may have been deleted from the catalog since the snapshot
+    // was taken (live bom_items rows get part_id nulled via ON DELETE SET NULL,
+    // but a JSON blob doesn't get that protection) - revalidate before restoring.
+    const partIds = [...new Set(restoreItems.map(i => i.part_id).filter((id): id is number => id != null))];
+    let validPartIds = new Set<number>();
+    if (partIds.length > 0) {
+      const placeholders = partIds.map(() => '?').join(',');
+      const rows = await query<{ id: number }>(`SELECT id FROM parts WHERE id IN (${placeholders})`, partIds);
+      validPartIds = new Set(rows.map(r => r.id));
+    }
+    const sanitized = restoreItems.map(i => ({
+      ...i,
+      part_id: i.part_id != null && validPartIds.has(i.part_id) ? i.part_id : null,
+      location_id: locationId,
+      project_id: projectId,
+    }));
+
+    const currentItems = await bomItems.getByProject(projectId, locationId);
+    if (currentItems.length > 0) {
+      await bomItemSnapshots.create(locationId, projectId, `Before restore: ${label}`, currentItems);
+    }
+
+    await bomItems.deleteByLocation(locationId);
+    await bomItems.bulkCreate(sanitized);
+
+    await bomItemSnapshots.prune(locationId, 10).catch(err =>
+      console.warn('Snapshot prune failed (non-fatal):', err)
+    );
+
+    return { restoredCount: sanitized.length, locationId, projectId };
+  },
 };
 
 // ============================================

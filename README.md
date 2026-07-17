@@ -36,14 +36,14 @@ Unified desktop platform for the ATS CHD department to replace Excel-based engin
 
 ## 📦 Versioning & Releases
 
-To keep all version metadata in sync across `package.json`, `tauri.conf.json`, and `update.json`, use the built-in versioning tool:
+To keep version metadata in sync across `package.json` and `tauri.conf.json`, use the built-in versioning tool:
 
 ```powershell
 # Syntax: npm run version:bump <x.y.z>
 npm run version:bump 0.1.2
 ```
 
-This script ensures that the compiled Tauri app, the auto-updater, and the frontend all report the same version number.
+This script ensures the compiled Tauri app and the frontend report the same version number. During beta, new builds are distributed and installed manually — there is no in-app update check.
 
 ## 🏗 Project Structure
 
